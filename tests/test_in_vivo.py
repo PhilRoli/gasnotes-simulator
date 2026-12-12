@@ -7,7 +7,9 @@ from playwright.sync_api import Page, expect
 
 def test_browser_homepage_renders(page: Page):
     page.goto(BASE_URL)
-    expect(page.get_by_text("Simulation Monitor is a")).to_be_visible()
+    expect(page.get_by_text("A remote-controlled patient monitor")).to_be_visible()
+    expect(page.get_by_text("Training monitor for emergency care")).to_be_visible()
+    expect(page.get_by_text("An unofficial fork of")).to_be_visible()
 
 
 def test_browser_renders_monitor(browser_monitor: Page):
