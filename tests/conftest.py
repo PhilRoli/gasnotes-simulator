@@ -62,3 +62,10 @@ def browser_monitor_controller_pair(context: BrowserContext) -> tuple[Page, Page
     controller_page.wait_for_timeout(200)
 
     return monitor_page, controller_page
+
+
+def enable_monitors(controller: Page, *names: str) -> None:
+    """Switch on the given monitors (ecg, spo2, nibp) on a controller page and send."""
+    for name in names:
+        controller.get_by_test_id(f"controller-enabler-{name}-primary").set_checked(True)
+    controller.get_by_role("button", name="Send").click()
