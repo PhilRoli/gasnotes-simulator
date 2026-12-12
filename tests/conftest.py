@@ -14,7 +14,13 @@ BASE_URL: str = os.environ.get("SIM_TEST_SERVER_ADDR", "http://127.0.0.1:8609")
 @pytest.fixture(scope="session")
 def test_app(tmp_path_factory) -> Flask:
     store = tmp_path_factory.mktemp("sim_rooms")
-    return make_app({"RATELIMIT_ENABLED": False, "SIM_ROOM_STORE": str(store)})
+    return make_app(
+        {
+            "RATELIMIT_ENABLED": False,
+            "SIM_ROOM_STORE": str(store),
+            "SIM_CPR_ANALYSE_SECONDS": 0.05,
+        }
+    )
 
 
 @pytest.fixture(scope="session")

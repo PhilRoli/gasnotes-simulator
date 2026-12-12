@@ -378,3 +378,85 @@ def test_log_export_contains_sent_changes(
     assert response.ok
     assert "Heart rate" in response.text()
     assert "151" in response.text()
+
+
+# ---- CPR / defibrillator view -------------------------------------------------
+
+
+def test_aed_key_enters_cpr_view_and_abbr_leaves_it(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, _ = browser_monitor_controller_pair
+    expect(monitor.get_by_test_id("defib")).not_to_be_visible()
+    expect(monitor.get_by_test_id("key-analyse")).to_be_disabled()
+    expect(monitor.get_by_test_id("key-shock")).to_be_disabled()
+
+    monitor.get_by_test_id("key-aed").click()
+    expect(monitor.get_by_test_id("defib")).to_be_visible()
+    expect(monitor.locator("#stripe-capno")).to_be_visible()
+    expect(monitor.locator("#stripe-pleth")).not_to_be_visible()
+    expect(monitor.get_by_test_id("monitor-readout-etco2")).to_be_visible()
+    expect(monitor.get_by_test_id("df-energy")).to_have_text("200")
+    expect(monitor.get_by_test_id("df-message")).to_have_text("HLW durchführen")
+    expect(monitor.get_by_test_id("key-analyse")).to_be_enabled()
+
+    monitor.get_by_test_id("softkey-cpr-exit").click()
+    expect(monitor.get_by_test_id("defib")).not_to_be_visible()
+    expect(monitor.locator("#stripe-pleth")).to_be_visible()
+
+
+def test_cpr_analyse_then_shock_counts_and_controller_mirrors_it(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, controller = browser_monitor_controller_pair
+    monitor.get_by_test_id("key-aed").click()
+    monitor.get_by_test_id("key-analyse").click()
+    expect(monitor.get_by_test_id("df-message")).to_have_text("Analysiere...")
+    expect(monitor.get_by_test_id("key-shock")).to_be_disabled()
+    # default rhythm is sinus: no shock advised
+    expect(monitor.get_by_test_id("df-message")).to_have_text(
+        "Kein Schock empfohlen", timeout=7000
+    )
+
+    monitor.get_by_test_id("softkey-energy-up").click()
+    expect(monitor.get_by_test_id("df-energy")).to_have_text("300")
+    monitor.get_by_test_id("key-shock").click()
+    expect(monitor.get_by_test_id("df-shocks")).to_have_text("1")
+    expect(monitor.get_by_test_id("df-message")).to_have_text("Schock abgegeben")
+    expect(monitor.get_by_test_id("df-last")).not_to_have_text("--:--")
+
+    expect(controller.get_by_test_id("cpr-status")).to_have_text("Active on monitor")
+    expect(controller.get_by_test_id("cpr-shocks")).to_have_text("1")
+
+
+def test_cpr_view_is_shared_survives_reload_and_controller_can_reset(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, controller = browser_monitor_controller_pair
+    monitor.get_by_test_id("key-aed").click()
+    monitor.get_by_test_id("key-shock").click()
+
+    second = monitor.context.new_page()
+    second.goto(monitor.url)
+    expect(second.get_by_test_id("defib")).to_be_visible()
+    expect(second.get_by_test_id("df-shocks")).to_have_text("1")
+    monitor.reload()
+    expect(monitor.get_by_test_id("defib")).to_be_visible()
+
+    controller.get_by_test_id("cpr-reset").click()
+    expect(monitor.get_by_test_id("defib")).not_to_be_visible()
+    expect(second.get_by_test_id("defib")).not_to_be_visible()
+    expect(controller.get_by_test_id("cpr-status")).to_have_text("Not active")
+
+
+def test_facilitator_send_does_not_touch_cpr_state(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, controller = browser_monitor_controller_pair
+    monitor.get_by_test_id("key-aed").click()
+    monitor.get_by_test_id("key-shock").click()
+    controller.get_by_test_id("controller-heart-rate").fill("120")
+    controller.get_by_role("button", name="Send").click()
+    controller.wait_for_timeout(500)
+    expect(monitor.get_by_test_id("df-shocks")).to_have_text("1")
+    expect(monitor.get_by_test_id("defib")).to_be_visible()

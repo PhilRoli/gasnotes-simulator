@@ -482,6 +482,222 @@
             }
         }
 
+        /* UNIT: screen plus front-panel keys */
+        #unit {
+            flex: 1 1 0;
+            min-height: 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        #keypanel {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.8rem;
+            .fk {
+                all: unset;
+                box-sizing: border-box;
+                cursor: pointer;
+                background: #b3261e;
+                color: #fff;
+                font: 700 0.95rem system-ui, sans-serif;
+                padding: 0.5rem 1rem;
+                border-radius: 0.4rem;
+                border: 2px solid #ffffff55;
+                b {
+                    margin-right: 0.4ch;
+                    opacity: 0.85;
+                }
+            }
+            .fk-shock {
+                all: unset;
+                box-sizing: border-box;
+                cursor: pointer;
+                width: 4.2rem;
+                height: 4.2rem;
+                border-radius: 50%;
+                background: #d93025;
+                color: #fff;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                font: 700 0.7rem system-ui, sans-serif;
+                border: 3px solid #ffffff88;
+                svg {
+                    width: 1.5rem;
+                    height: 1.5rem;
+                    fill: currentColor;
+                }
+            }
+            :is(.fk, .fk-shock):disabled {
+                opacity: 0.35;
+                cursor: not-allowed;
+            }
+            :is(.fk, .fk-shock):focus-visible {
+                outline: 3px solid #fff;
+                outline-offset: 2px;
+            }
+        }
+        @media (min-width: 900px) and (min-aspect-ratio: 3/2) {
+            #unit {
+                flex-direction: row;
+                gap: 1rem;
+            }
+            #unit #device {
+                flex: 0 1 auto;
+                height: 100%;
+                max-width: calc(100% - 9rem);
+            }
+            #keypanel {
+                flex-direction: column;
+                align-self: flex-start;
+                width: 8rem;
+                padding-top: 1rem;
+            }
+        }
+
+        /* CPR / defibrillator view */
+        #device:not([data-view="cpr"]) :is(#stripe-capno, #tile-co2, #defib, .cpr-only) {
+            display: none;
+        }
+        #device[data-view="cpr"] :is(#stripe-pleth, #tile-nibd, .std-only, #nibd-menu) {
+            display: none;
+        }
+        #device[data-view="cpr"] #tiles {
+            order: -1;
+            flex: 1 1 0;
+        }
+        #device[data-view="cpr"] #stripe-ecg,
+        #device[data-view="cpr"] #stripe-capno {
+            flex: 2 1 0;
+        }
+        @container (max-width: 560px) {
+            #defib .df-body {
+                grid-template-columns: 1fr 1fr;
+                grid-template-rows: 1fr auto;
+            }
+            #defib .df-pie {
+                height: min(34cqh, 100%);
+            }
+            #defib .df-stats {
+                grid-column: 1 / -1;
+                grid-template-columns: repeat(3, 1fr);
+                div {
+                    flex-direction: column;
+                    text-align: center;
+                    gap: 0;
+                }
+            }
+            #defib .df-energy #df-energy {
+                font-size: 2.6em;
+            }
+        }
+        /* compact tiles in the thin top row: name and unit left, value right */
+        #device[data-view="cpr"] #tiles .tile-dv {
+            :is(.t-limits, .t-alarm, .t-bar) {
+                display: none;
+            }
+            .t-name {
+                font-size: min(40cqh, 17cqw);
+            }
+            .t-unit {
+                top: auto;
+                bottom: 0.15em;
+                font-size: min(22cqh, 9cqw);
+            }
+            .t-value {
+                inset: 0 0.3em 0 36cqw;
+                justify-content: flex-end;
+                sim-readout {
+                    font-size: clamp(0.9rem, min(70cqh, 30cqw), 5rem);
+                }
+            }
+        }
+        #device[data-view="cpr"] #stripe-capno .stripe-label {
+            color: var(--c-co2);
+        }
+        #device #defib {
+            flex: 4 1 0;
+            min-height: 0;
+            container-type: size;
+            background: #8e1118;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            padding: 0.4em 0.8em;
+            gap: 0.3em;
+            font-size: clamp(0.7rem, 5cqh, 1.4rem);
+            .df-head {
+                display: flex;
+                justify-content: space-between;
+                font-weight: 700;
+            }
+            .df-body {
+                flex: 1 1 0;
+                min-height: 0;
+                display: grid;
+                grid-template-columns: 1.2fr 0.8fr 1fr;
+                align-items: center;
+                gap: 0.6em;
+            }
+            .df-energy {
+                text-align: center;
+                #df-energy {
+                    font-size: 3.4em;
+                    font-weight: 800;
+                    line-height: 1;
+                }
+                .df-unit {
+                    font-size: 1.4em;
+                    margin-left: 0.2ch;
+                }
+                .df-imp {
+                    display: block;
+                    opacity: 0.85;
+                }
+            }
+            .df-pie {
+                --p: 0deg;
+                justify-self: center;
+                height: min(55cqh, 100%);
+                aspect-ratio: 1;
+                border-radius: 50%;
+                background: conic-gradient(#fff var(--p), #ffffff40 0);
+                border: 2px solid #fff;
+            }
+            .df-stats {
+                margin: 0;
+                display: grid;
+                gap: 0.2em;
+                div {
+                    display: flex;
+                    justify-content: space-between;
+                    gap: 1ch;
+                }
+                dt {
+                    opacity: 0.85;
+                }
+                dd {
+                    margin: 0;
+                    font-weight: 700;
+                    font-variant-numeric: tabular-nums;
+                }
+            }
+            .df-msg {
+                text-align: center;
+                font-weight: 800;
+                font-size: 1.2em;
+                background: #ffffff22;
+                padding: 0.15em;
+            }
+        }
+
         /* alarm styling */
         /* sim-readout[sim-alarm] is toggled true and false in JS */
         /* body[sim-alarm-bright] is toggled on and off in JS */
@@ -518,7 +734,8 @@
         }
     </style>
 
-    <div id="device" data-theme="night">
+    <div id="unit">
+    <div id="device" data-theme="night" data-view="standard">
         <div id="statusbar">
             <span>Pat.ID n/a</span>
             <span
@@ -576,6 +793,24 @@
                     mode="copycat"
                     pacemaker="ecg"
                     stroke-colour="var(--c-spo2)"
+                ></sim-trace>
+            </section>
+
+            <section class="stripe" id="stripe-capno">
+                <span class="stripe-label">CO<sub>2</sub></span>
+                <sim-trace
+                    height="fill"
+                    id="capno"
+                    data-sim-parameters="capno_morphology:morphology respiratory_rate:rate etco2:data-scalar enabler_for_capno:data-sim-enabled"
+                    stroke-colour="var(--c-co2)"
+                    fill-colour="var(--c-co2)"
+                    fill-opacity="0.15"
+                    x-rate="60"
+                    y-scale="1"
+                    data-scale-min="0.05"
+                    data-scale-max="1.5"
+                    data-scale-m="0.025"
+                    data-scale-c="0"
                 ></sim-trace>
             </section>
 
@@ -640,6 +875,25 @@
                     </div>
                 </div>
 
+                <div class="tile-dv tile-co2" id="tile-co2">
+                    <span class="t-name">CO<sub>2</sub></span>
+                    <span class="t-unit">mmHg</span>
+                    <svg class="t-alarm" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 1l7 12H1z" /></svg>
+                    <span class="t-limits">
+                        <sim-readout data-sim-parameters="limit_upper_etco2"></sim-readout>
+                        <sim-readout data-sim-parameters="limit_lower_etco2"></sim-readout>
+                    </span>
+                    <div class="t-value">
+                        <sim-readout
+                            id="readout-etco2"
+                            data-testid="monitor-readout-etco2"
+                            data-sim-parameters="etco2 enabler_for_capno:data-sim-enabled limit_lower_etco2:data-sim-limit-low limit_upper_etco2:data-sim-limit-high"
+                            data-sim-wobble="2"
+                            data-sim-wobble-min="0"
+                        ></sim-readout>
+                    </div>
+                </div>
+
                 <div class="tile-dv tile-nibd" id="tile-nibd">
                     <span class="t-name">NIBD</span>
                     <span class="t-unit">mmHg</span>
@@ -688,14 +942,37 @@
                     </div>
                 </div>
             </section>
+
+            <section id="defib" data-testid="defib" aria-label="Defibrillator">
+                <div class="df-head">
+                    <span class="df-title">Defibrillator</span>
+                    <span class="df-mode">AED</span>
+                </div>
+                <div class="df-body">
+                    <div class="df-energy">
+                        <span id="df-energy" data-testid="df-energy">200</span><span class="df-unit">J</span>
+                        <small class="df-imp">Impedanz OK</small>
+                    </div>
+                    <div class="df-pie" id="df-pie" aria-hidden="true"></div>
+                    <dl class="df-stats">
+                        <div><dt>2-Min.</dt><dd id="df-cycle" data-testid="df-cycle">2:00</dd></div>
+                        <div><dt>Schocks</dt><dd id="df-shocks" data-testid="df-shocks">0</dd></div>
+                        <div><dt>Letzter Schock</dt><dd id="df-last" data-testid="df-last">--:--</dd></div>
+                    </dl>
+                </div>
+                <div class="df-msg" id="df-msg" data-testid="df-message" role="status" aria-live="polite">HLW durchf&uuml;hren</div>
+            </section>
         </div>
 
         <div id="softkeys" role="toolbar">
-            <button type="button" class="sk" style="grid-column: 1" data-testid="softkey-qrs" aria-pressed="true">
+            <button type="button" class="sk std-only" style="grid-column: 1" data-testid="softkey-qrs" aria-pressed="true">
                 QRS/PT
                 <svg viewBox="0 0 16 14" aria-hidden="true"><path d="M1 5h3l4-3v10L4 9H1zM11 4c1.5 1.5 1.5 4.500 0 6" /></svg>
             </button>
-            <button type="button" class="sk" style="grid-column: 6" data-testid="softkey-nibd">NIBD</button>
+            <button type="button" class="sk std-only" style="grid-column: 6" data-testid="softkey-nibd">NIBD</button>
+            <button type="button" class="sk cpr-only" style="grid-column: 1 / span 2" data-testid="softkey-energy-down">Energie &minus;</button>
+            <button type="button" class="sk cpr-only" style="grid-column: 3 / span 2" data-testid="softkey-energy-up">Energie +</button>
+            <button type="button" class="sk cpr-only" style="grid-column: 5 / span 2" data-testid="softkey-cpr-exit">Abbr.</button>
         </div>
 
         <div id="nibd-menu" data-testid="nibd-menu" hidden>
@@ -732,6 +1009,16 @@
                 <button type="button" class="sk" data-testid="nibd-close" id="nibd-close">Schlie&szlig;en</button>
             </div>
         </div>
+    </div>
+
+    <div id="keypanel" aria-label="Tastenfeld">
+        <button type="button" class="fk fk-red" data-testid="key-aed"><b>1</b> AED</button>
+        <button type="button" class="fk fk-red" data-testid="key-analyse" disabled><b>2</b> Analyse</button>
+        <button type="button" class="fk-shock" data-testid="key-shock" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-12h-6z" /></svg>
+            <span>Schock</span>
+        </button>
+    </div>
     </div>
 
     <dialog id="service-menu" data-testid="service-menu" closedby="any">

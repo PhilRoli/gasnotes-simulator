@@ -9,6 +9,7 @@ from pathlib import Path
 
 from flask import current_app
 
+from app.lib import cpr as cpr_lib
 from app.lib.model import SimStateModel
 
 
@@ -92,14 +93,17 @@ def purge_expired_rooms(force: bool = False) -> int:
             if ROOM_ID_RE.fullmatch(path.stem) and path.stat().st_mtime < cutoff:
                 path.unlink()
                 get_log_path_from_id(path.stem).unlink(missing_ok=True)
+                get_cpr_path_from_id(path.stem).unlink(missing_ok=True)
                 removed += 1
         except FileNotFoundError:
             pass
-    # logs whose room is gone
-    for log in Path(current_app.config["SIM_ROOM_STORE"]).glob("*.log.jsonl"):
-        room_id = log.name.removesuffix(".log.jsonl")
-        if ROOM_ID_RE.fullmatch(room_id) and not sim_room_exists(room_id):
-            log.unlink(missing_ok=True)
+    # side files (log, CPR record) whose room is gone
+    store = Path(current_app.config["SIM_ROOM_STORE"])
+    for pattern, suffix in (("*.log.jsonl", ".log.jsonl"), ("*.cpr.json", ".cpr.json")):
+        for side in store.glob(pattern):
+            room_id = side.name.removesuffix(suffix)
+            if ROOM_ID_RE.fullmatch(room_id) and not sim_room_exists(room_id):
+                side.unlink(missing_ok=True)
     return removed
 
 
@@ -204,9 +208,49 @@ def _describe_event(e: dict) -> str:
             return "; ".join(parts) or "Update"
         case "nibp_run":
             return "NIBP measurement started"
+        case "cpr_view":
+            return "CPR mode entered" if data.get("view") == "cpr" else "CPR mode left"
+        case "cpr_analyse":
+            return f"Analysis result: {'shock advised' if data.get('result') == 'shock_advised' else 'no shock advised'}"
+        case "cpr_shock":
+            return f"Shock delivered ({data.get('energy')} J, shock no. {data.get('count')})"
+        case "cpr_reset":
+            return "CPR record reset by facilitator"
         case "nibp_auto":
             return f"NIBP auto-cycling {'on' if data.get('on') else 'off'}"
         case "log_truncated":
             return "(log full: later events are not recorded)"
         case other:
             return f"{_label(other)} {json.dumps(data)}" if data else _label(other)
+
+
+# ---- CPR record ---------------------------------------------------------------
+
+
+def get_cpr_path_from_id(sim_room_id: str) -> Path:
+    sim_room_id = normalise_room_id(sim_room_id)
+    if not ROOM_ID_RE.fullmatch(sim_room_id):
+        raise ValueError("Invalid SimCode.")
+    return Path(current_app.config["SIM_ROOM_STORE"]) / f"{sim_room_id}.cpr.json"
+
+
+def read_cpr(sim_room_id: str) -> dict:
+    path = get_cpr_path_from_id(sim_room_id)
+    try:
+        record = json.loads(path.read_text())
+    except (FileNotFoundError, ValueError):
+        return cpr_lib.default_record()
+    # tolerate older/damaged files: fill any missing key from the defaults
+    return {**cpr_lib.default_record(), **record}
+
+
+def write_cpr(sim_room_id: str, record: dict) -> None:
+    path = get_cpr_path_from_id(sim_room_id)
+    fd, tmp_path = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(record, f)
+        os.replace(tmp_path, path)
+    except BaseException:
+        Path(tmp_path).unlink(missing_ok=True)
+        raise

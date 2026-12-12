@@ -27,6 +27,10 @@ attachMonitorNibpCycleSwitchHandler();
 import { initDevice } from "./device.js";
 initDevice();
 
+// CPR / DEFIBRILLATOR VIEW
+import { initMonitorCpr } from "./cpr.js";
+initMonitorCpr();
+
 // SYNC
 import { registerMonitorSyncReceiver } from "./sync.js";
 registerMonitorSyncReceiver(socket);
