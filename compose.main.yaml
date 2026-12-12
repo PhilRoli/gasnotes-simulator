@@ -1,0 +1,26 @@
+# Production on the "main" Hetzner host, behind Caddy (no tunnel).
+services:
+    simulator:
+        build:
+            target: base_server
+        restart: unless-stopped
+        ports:
+            - "127.0.0.1:4700:8069"
+        volumes:
+            - sim_rooms:/sim_rooms
+        environment:
+            - SIM_ROOM_STORE=/sim_rooms
+            - RATELIMIT_ENABLED=1
+            - SIM_PROXY_HOPS=1
+            - SIM_ROOM_TTL_DAYS=30
+        env_file:
+            - .env
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://127.0.0.1:8069/connect"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 15s
+
+volumes:
+    sim_rooms:
