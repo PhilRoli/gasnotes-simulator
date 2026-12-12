@@ -10,6 +10,7 @@ def test_browser_homepage_renders(page: Page):
 
 
 def test_browser_renders_monitor(browser_monitor: Page):
+    browser_monitor.locator("#statusbar").click()
     expect(browser_monitor.get_by_role("heading", name="Sound")).to_be_visible()
 
 
@@ -27,6 +28,7 @@ def test_browser_renders_monitor_controller_pair(
 ):
     monitor, controller = browser_monitor_controller_pair
     expect(controller.get_by_text("Pulse Oximeter 😮‍💨")).to_be_visible()
+    monitor.locator("#statusbar").click()
     expect(monitor.get_by_role("heading", name="Sound")).to_be_visible()
 
 
@@ -308,3 +310,13 @@ def test_nibd_auto_key_shows_timer_widget(browser_monitor: Page):
     browser_monitor.get_by_test_id("nibd-auto").click()
     browser_monitor.get_by_test_id("nibd-close").click()
     expect(timer).to_be_visible()
+
+
+def test_service_menu_has_connect_and_sim_code(browser_monitor: Page):
+    browser_monitor.locator("#statusbar").click()
+    menu = browser_monitor.get_by_test_id("service-menu")
+    expect(menu).to_be_visible()
+    expect(menu.locator(".simcode")).to_have_text(re.compile(r"[A-Z0-9]{6}"))
+
+    browser_monitor.get_by_test_id("svc-connect").click()
+    expect(browser_monitor.locator("#connect-modal")).to_be_visible()

@@ -1,64 +1,5 @@
 {% extends "layouts/sim_layout.html" %}
 
-{# only show the toolbars if data.demo is falsy (false [used on the homepage] or undefined [used on the simulator page]) #}
-{% block sim_toolbar_top %}
-    <style>
-        :root {
-            --sim-toolbar-top-height: 4rem;
-        }
-    </style>
-    <div class="flex justify-between align-center ht-100 pl-1 pr-1">
-        <span
-            class="simcode"
-            aria-roledescription="button"
-            title="Click to copy SimCode"
-            >{{ data.sim_room_id }}</span
-        >
-        <label class="flex align-center gap-1 yellow">
-            <h3 class="mt-0 mb-0">Sound</h3>
-            <input type="checkbox" role="switch" id="sound-switch" />
-        </label>
-    </div>
-{% endblock %}
-
-{% block sim_toolbar_buttom %}
-    <div id="control-buttons">
-        <div
-            class="cell"
-            onclick="document.querySelector('#connect-modal').showModal()"
-        >
-            <div class="cell-icon">
-                <span class="icon">🔗</span>
-                <span class="label">Connect</span>
-            </div>
-        </div>
-        <div
-            class="cell"
-            onclick="document.querySelector('#resources').showModal()"
-        >
-            <div class="cell-icon">
-                <span class="icon">🩻</span>
-                <span class="label">Resources</span>
-            </div>
-        </div>
-        <div class="spacer"></div>
-
-        <label class="cell">
-            <div class="cell-icon">
-                <span class="icon"
-                    ><input
-                        type="checkbox"
-                        class="yellow"
-                        role="switch"
-                        style="display: block"
-                        sim-alarm-acknowledge-switch
-                        checked
-                /></span>
-                <span sim-alarm-acknowledge-text class="label">Alarms</span>
-            </div>
-        </label>
-    </div>
-{% endblock %}
 {% block sim_mainarea %}
     <style>
         #control-buttons {
@@ -571,6 +512,29 @@
             }
         }
 
+        #service-menu {
+            background: var(--dark-grey);
+            color: #fff;
+            border: 2px solid #333;
+            border-radius: 0.6rem;
+            min-width: min(24rem, 92vw);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+
+            &:not([open]) {
+                display: none;
+            }
+            .svc-head,
+            .svc-row,
+            .svc-actions {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1rem;
+            }
+        }
+
         #resources {
             height: 95vh;
             height: 95dvh;
@@ -1056,6 +1020,38 @@
             </div>
         </div>
     </div>
+
+    <dialog id="service-menu" data-testid="service-menu" closedby="any">
+        <div class="svc-head">
+            <h2 class="mt-0 mb-0">Menu</h2>
+            <span
+                class="simcode"
+                aria-roledescription="button"
+                title="Click to copy SimCode"
+                >{{ data.sim_room_id }}</span
+            >
+        </div>
+        <label class="svc-row yellow">
+            <h3 class="mt-0 mb-0">Sound</h3>
+            <input type="checkbox" role="switch" id="sound-switch" />
+        </label>
+        <label class="svc-row yellow">
+            <h3 class="mt-0 mb-0" sim-alarm-acknowledge-text>Alarms</h3>
+            <input
+                type="checkbox"
+                class="yellow"
+                role="switch"
+                sim-alarm-acknowledge-switch
+                checked
+            />
+        </label>
+        <div class="svc-actions">
+            <button type="button" class="button" id="svc-connect" data-testid="svc-connect">Connect</button>
+            <form method="dialog">
+                <button type="submit" class="button small red">Close</button>
+            </form>
+        </div>
+    </dialog>
 
     {% include "components/connection_modal.html" %}
 

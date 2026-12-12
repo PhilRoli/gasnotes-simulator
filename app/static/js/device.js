@@ -128,7 +128,22 @@ function initQrsKey() {
     });
 }
 
+function initServiceMenu() {
+    let dialog = document.getElementById("service-menu");
+    if (!dialog) return;
+    // tap the status bar (not the theme toggle) to open the hidden menu
+    document.getElementById("statusbar")?.addEventListener("click", (e) => {
+        if (e.target.closest("#theme-toggle")) return;
+        dialog.showModal();
+    });
+    document.getElementById("svc-connect")?.addEventListener("click", () => {
+        dialog.close();
+        document.getElementById("connect-modal")?.showModal();
+    });
+}
+
 export function initDevice() {
+    initServiceMenu();
     initQrsKey();
     initNibdMenu();
     setTheme(getTheme());
