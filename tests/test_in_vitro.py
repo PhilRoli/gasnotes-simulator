@@ -2,10 +2,11 @@ import json
 import re
 
 import bs4
+import pytest
 from flask import Flask, url_for
 from flask.testing import FlaskClient
 
-from app.lib import room_helpers
+from app.lib import cpr, room_helpers
 from app.lib.model import DEFAULT_DATA
 
 
@@ -374,3 +375,156 @@ def test_log_stops_at_the_byte_cap(test_app: Flask):
 
     assert path.stat().st_size < room_helpers.LOG_MAX_BYTES + 20_000
     assert events[-1]["type"] == "log_truncated"
+
+
+# ---- CPR record ---------------------------------------------------------------
+
+def test_cpr_enter_and_leave_view():
+    rec = cpr.set_view(cpr.default_record(), "cpr", 1000)
+    assert rec["view"] == "cpr"
+    assert rec["cpr_started_at"] == rec["cycle_started_at"] == 1000
+    assert cpr.set_view(rec, "cpr", 5000) is rec  # entering twice keeps the timers
+    assert cpr.set_view(rec, "standard", 9000) == cpr.default_record()
+    with pytest.raises(ValueError):
+        cpr.set_view(rec, "nonsense", 1)
+
+
+def test_cpr_analysis_decides_from_the_rhythm_at_the_end():
+    rec = cpr.set_view(cpr.default_record(), "cpr", 0)
+    rec = cpr.start_analysis(rec, 100)
+    assert rec["analysis"] == "analysing"
+    assert cpr.start_analysis(rec, 200) is None  # second press ignored
+
+    shock = cpr.finish_analysis(rec, "vfib", 3100)
+    assert shock["analysis"] == "shock_advised" and shock["cycle_started_at"] == 3100
+    for rhythm in ("sinus", "flatline", "afib", "stemi"):
+        assert cpr.finish_analysis(rec, rhythm, 3100)["analysis"] == "no_shock"
+    assert cpr.finish_analysis(shock, "vfib", 4000) is None  # nothing to finish
+
+
+def test_cpr_shock_counts_and_restarts_cycle_but_not_during_analysis():
+    rec = cpr.set_view(cpr.default_record(), "cpr", 0)
+    shocked = cpr.deliver_shock(rec, 500)
+    assert shocked["shocks"] == 1 and shocked["last_shock_at"] == 500
+    assert shocked["cycle_started_at"] == 500
+    assert cpr.deliver_shock(shocked, 900)["shocks"] == 2
+    assert cpr.deliver_shock(cpr.start_analysis(rec, 1), 2) is None
+    assert cpr.deliver_shock(cpr.default_record(), 2) is None  # not in CPR mode
+
+
+def test_cpr_energy_only_from_ladder_and_only_in_cpr_mode():
+    rec = cpr.set_view(cpr.default_record(), "cpr", 0)
+    assert cpr.set_energy(rec, 300)["energy"] == 300
+    assert cpr.set_energy(rec, 999)["energy"] == cpr.DEFAULT_ENERGY
+    assert cpr.set_energy(cpr.default_record(), 300)["energy"] == cpr.DEFAULT_ENERGY
+
+
+def test_cpr_rhythm_follows_sim_mode():
+    alive = {"sim_mode": "alive", "ecg_morphology": "sinus", "arrest_ecg_morphology": "vfib"}
+    assert cpr.current_rhythm(alive) == "sinus"
+    assert cpr.current_rhythm({**alive, "sim_mode": "arrested"}) == "vfib"
+
+
+def _cpr_client(test_app: Flask, room_id: str):
+    socketio = test_app.extensions["socketio"]
+    return socketio.test_client(test_app, auth={"sim_room_id": room_id})
+
+
+def _cpr_emit(client, event: str, room_id: str, **fields):
+    client.emit(event, json.dumps({"sim_room_id": room_id, **fields}))
+
+
+def _last_cpr_state(client) -> dict | None:
+    states = [m for m in client.get_received() if m["name"] == "sim-cpr-state"]
+    return states[-1]["args"][0] if states else None
+
+
+def test_cpr_state_is_shared_across_monitors_and_survives_reconnect(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    a, b = _cpr_client(test_app, room_id), _cpr_client(test_app, room_id)
+    a.get_received(), b.get_received()
+
+    _cpr_emit(a, "sim-cpr-view", room_id, view="cpr")
+    for client in (a, b):
+        state = _last_cpr_state(client)
+        assert state["view"] == "cpr" and state["shocks"] == 0
+        assert "server_now" in state
+
+    late = _cpr_client(test_app, room_id)
+    late.get_received()
+    _cpr_emit(late, "sim-cpr-get", room_id)
+    assert _last_cpr_state(late)["view"] == "cpr"
+
+
+def test_cpr_state_is_not_overwritten_by_a_facilitator_send(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    monitor = _cpr_client(test_app, room_id)
+    _cpr_emit(monitor, "sim-cpr-view", room_id, view="cpr")
+    _cpr_emit(monitor, "sim-cpr-shock", room_id)
+    _send_update(test_app, room_id, heart_rate=150)
+
+    _cpr_emit(monitor, "sim-cpr-get", room_id)
+    state = _last_cpr_state(monitor)
+    assert state["view"] == "cpr" and state["shocks"] == 1
+
+
+def test_cpr_analyse_result_follows_the_rhythm_and_is_logged(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    monitor = _cpr_client(test_app, room_id)
+    _send_update(test_app, room_id, sim_mode="arrested", arrest_ecg_morphology="vfib")
+    _cpr_emit(monitor, "sim-cpr-view", room_id, view="cpr")
+    monitor.get_received()
+
+    _cpr_emit(monitor, "sim-cpr-analyse", room_id)
+    assert _last_cpr_state(monitor)["analysis"] == "analysing"
+    test_app.extensions["socketio"].sleep(0.4)  # lets the server's background task run
+    assert _last_cpr_state(monitor)["analysis"] == "shock_advised"
+
+    types = [e["type"] for e in _read_log(test_app, room_id)]
+    assert "cpr_view" in types and "cpr_analyse" in types
+
+
+def test_cpr_ignores_actions_outside_cpr_mode_and_bad_values(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    monitor = _cpr_client(test_app, room_id)
+    _cpr_emit(monitor, "sim-cpr-shock", room_id)
+    _cpr_emit(monitor, "sim-cpr-analyse", room_id)
+    _cpr_emit(monitor, "sim-cpr-view", room_id, view="nonsense")
+    _cpr_emit(monitor, "sim-cpr-energy", room_id, energy="999")
+    monitor.emit("sim-cpr-shock", "not json")
+    _cpr_emit(monitor, "sim-cpr-get", room_id)
+
+    state = _last_cpr_state(monitor)
+    assert state["view"] == "standard" and state["shocks"] == 0
+
+
+def test_cpr_reset_from_controller_leaves_cpr_mode_for_everyone(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    monitor, controller = _cpr_client(test_app, room_id), _cpr_client(test_app, room_id)
+    _cpr_emit(monitor, "sim-cpr-view", room_id, view="cpr")
+    _cpr_emit(monitor, "sim-cpr-shock", room_id)
+    monitor.get_received()
+
+    _cpr_emit(controller, "sim-cpr-reset", room_id)
+    state = _last_cpr_state(monitor)
+    assert state["view"] == "standard" and state["shocks"] == 0
+
+
+def test_cpr_record_is_deleted_with_its_expired_room(test_app: Flask):
+    import os
+    import time
+
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+        room_helpers.write_cpr(room_id, cpr.set_view(cpr.default_record(), "cpr", 1))
+        past = time.time() - 60 * 86400
+        os.utime(room_helpers.get_sim_room_path_from_id(room_id), (past, past))
+        cpr_path = room_helpers.get_cpr_path_from_id(room_id)
+        assert cpr_path.exists()
+        room_helpers.purge_expired_rooms(force=True)
+        assert not cpr_path.exists()

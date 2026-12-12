@@ -731,6 +731,23 @@ page]) #}
         </section>
         <section
             class="sim-input-group"
+            id="cpr-panel"
+            {% if data.demo==true %}style="display: none;"{% endif %}
+        >
+            <header>
+                <p>CPR mode 🫀</p>
+            </header>
+            <dl class="flex wrap gap-1 align-center">
+                <div><dt>Monitor</dt><dd id="cpr-status" data-testid="cpr-status">Not active</dd></div>
+                <div><dt>Shocks</dt><dd id="cpr-shocks" data-testid="cpr-shocks">0</dd></div>
+                <div><dt>Since last shock</dt><dd id="cpr-last" data-testid="cpr-last">--:--</dd></div>
+            </dl>
+            <button type="button" class="button small" id="cpr-reset" data-testid="cpr-reset">
+                Reset CPR
+            </button>
+        </section>
+        <section
+            class="sim-input-group"
             id="scenario"
             {% if data.demo==true %}style="display: none;"{% endif %}
         >

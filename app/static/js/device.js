@@ -20,6 +20,8 @@ function startElapsedClock() {
     if (!el) return;
     let started = Date.now();
     let tick = () => {
+        // in CPR mode the clock shows the time in CPR mode (cpr.js writes it)
+        if (document.getElementById("device")?.dataset.view === "cpr") return;
         let s = Math.floor((Date.now() - started) / 1000);
         el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     };

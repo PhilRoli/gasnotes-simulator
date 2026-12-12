@@ -3,6 +3,8 @@ import "./custom_elements/sim-mapgroup";
 import "./custom_elements/sim-slider";
 import "./custom_elements/sim-radiogroup";
 import "./presets.js";
+import { initControllerCpr } from "./cpr.js";
+initControllerCpr();
 
 // SOCKETS
 import { getSocket } from "./sockets";

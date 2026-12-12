@@ -1,6 +1,7 @@
 def make_app(config_overrides=None):
     import json
     import os
+    import time
 
     import segno
     import webassets
@@ -15,6 +16,7 @@ def make_app(config_overrides=None):
     from werkzeug.middleware.proxy_fix import ProxyFix
 
     import app.lib.model as model
+    from app.lib import cpr as cpr_lib
     from app.lib import custom_jinja_tools, room_helpers
     from app.lib.custom_webassets_filters import ESBuildFilter
     from app.lib.model import DEFAULT_DATA, DEMO_DATA, SimStateMessage, SimStateModel
@@ -39,6 +41,8 @@ def make_app(config_overrides=None):
         SIM_PROXY_HOPS=int(os.environ.get("SIM_PROXY_HOPS", "0")),
         # public hostname shown in "join at ..." hints (never taken from the Host header)
         SIM_PUBLIC_HOST=os.environ.get("SIM_PUBLIC_HOST", ""),
+        # how long the monitor "analyses" the rhythm after Analyse is pressed
+        SIM_CPR_ANALYSE_SECONDS=3.0,
     )
     if config_overrides:
         app.config.update(config_overrides)
@@ -329,6 +333,110 @@ def make_app(config_overrides=None):
             app.logger.info(
                 "🚨 SocketIO received a `sim-update` for a non-exitent sim room. Passing."
             )
+
+    # CPR / defibrillator view: its own record, shared by every monitor in the room
+    def _now_ms() -> int:
+        return int(time.time() * 1000)
+
+    def _cpr_payload(record: dict) -> dict:
+        return {**record, "server_now": _now_ms()}
+
+    def _cpr_broadcast(sim_room_id: str, record: dict):
+        room_helpers.write_cpr(sim_room_id, record)
+        socketio.emit("sim-cpr-state", _cpr_payload(record), to=sim_room_id)
+
+    def _current_rhythm(sim_room_id: str) -> str:
+        try:
+            state = room_helpers.get_sim_room_data(sim_room_id).model_dump(mode="json")
+        except Exception:
+            state = DEFAULT_DATA
+        return cpr_lib.current_rhythm(state)
+
+    @socketio.on("sim-cpr-get")
+    def handle_cpr_get(data):
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        emit("sim-cpr-state", _cpr_payload(room_helpers.read_cpr(sim_room_id)))
+
+    @socketio.on("sim-cpr-view")
+    def handle_cpr_view(data):
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        view = payload.get("view")
+        if view not in cpr_lib.VIEWS:
+            return
+        before = room_helpers.read_cpr(sim_room_id)
+        record = cpr_lib.set_view(before, view, _now_ms())
+        if record is before:
+            return
+        _cpr_broadcast(sim_room_id, record)
+        room_helpers.append_log_event(sim_room_id, "cpr_view", {"view": view})
+
+    @socketio.on("sim-cpr-energy")
+    def handle_cpr_energy(data):
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        try:
+            energy = int(payload.get("energy"))
+        except (TypeError, ValueError):
+            return
+        before = room_helpers.read_cpr(sim_room_id)
+        record = cpr_lib.set_energy(before, energy)
+        if record != before:
+            _cpr_broadcast(sim_room_id, record)
+
+    @socketio.on("sim-cpr-analyse")
+    def handle_cpr_analyse(data):
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        record = cpr_lib.start_analysis(room_helpers.read_cpr(sim_room_id), _now_ms())
+        if record is None:
+            return
+        _cpr_broadcast(sim_room_id, record)
+
+        def finish():
+            socketio.sleep(app.config["SIM_CPR_ANALYSE_SECONDS"])
+            with app.app_context():
+                done = cpr_lib.finish_analysis(
+                    room_helpers.read_cpr(sim_room_id),
+                    _current_rhythm(sim_room_id),
+                    _now_ms(),
+                )
+                if done is None:  # left CPR mode or reset meanwhile
+                    return
+                _cpr_broadcast(sim_room_id, done)
+                room_helpers.append_log_event(
+                    sim_room_id, "cpr_analyse", {"result": done["analysis"]}
+                )
+
+        socketio.start_background_task(finish)
+
+    @socketio.on("sim-cpr-shock")
+    def handle_cpr_shock(data):
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        record = cpr_lib.deliver_shock(room_helpers.read_cpr(sim_room_id), _now_ms())
+        if record is None:
+            return
+        _cpr_broadcast(sim_room_id, record)
+        room_helpers.append_log_event(
+            sim_room_id,
+            "cpr_shock",
+            {"energy": record["energy"], "count": record["shocks"]},
+        )
+
+    @socketio.on("sim-cpr-reset")
+    def handle_cpr_reset(data):
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        _cpr_broadcast(sim_room_id, cpr_lib.default_record())
+        room_helpers.append_log_event(sim_room_id, "cpr_reset")
 
     @socketio.on("sim-run-nibp")
     def handle_sim_run_nibp(data):
