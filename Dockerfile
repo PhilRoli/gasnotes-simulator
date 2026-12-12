@@ -30,8 +30,8 @@ FROM base AS test_runner
 RUN uv sync --frozen
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
  && rm -rf /var/lib/apt/lists/*
-RUN uv tool run playwright install-deps
-RUN uv tool run playwright install chromium
+RUN uv run --no-sync playwright install-deps
+RUN uv run --no-sync playwright install chromium
 
 COPY app /simulator/app
 COPY tests /simulator/tests
