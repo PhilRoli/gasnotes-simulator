@@ -460,3 +460,56 @@ def test_facilitator_send_does_not_touch_cpr_state(
     controller.wait_for_timeout(500)
     expect(monitor.get_by_test_id("df-shocks")).to_have_text("1")
     expect(monitor.get_by_test_id("defib")).to_be_visible()
+
+
+# ---- 12-lead ECG view ---------------------------------------------------------
+
+
+def test_r_ekg_key_opens_twelve_leads_and_abbr_closes(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, _ = browser_monitor_controller_pair
+    expect(monitor.get_by_test_id("ecg12")).not_to_be_visible()
+    monitor.get_by_test_id("softkey-r-ekg").click()
+    expect(monitor.get_by_test_id("ecg12")).to_be_visible()
+    names = monitor.locator("#ecg12 .lead-name").all_inner_texts()
+    assert names == ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"]
+    expect(monitor.locator("#stripe-pleth")).not_to_be_visible()
+    expect(monitor.get_by_test_id("ecg12-state")).to_have_text("Bereit für R-EKG")
+
+    monitor.get_by_test_id("softkey-ecg12-exit").click()
+    expect(monitor.get_by_test_id("ecg12")).not_to_be_visible()
+    expect(monitor.locator("#stripe-pleth")).to_be_visible()
+
+
+def test_leads_attached_toggle_changes_the_status_text(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, controller = browser_monitor_controller_pair
+    monitor.get_by_test_id("softkey-r-ekg").click()
+    controller.get_by_test_id("controller-leads-attached").check(force=True)
+    controller.get_by_role("button", name="Send").click()
+    expect(monitor.get_by_test_id("ecg12-state")).to_have_text("Vorschau...")
+    controller.get_by_test_id("controller-leads-attached").uncheck(force=True)
+    controller.get_by_role("button", name="Send").click()
+    expect(monitor.get_by_test_id("ecg12-state")).to_have_text("Bereit für R-EKG")
+
+
+def test_ecg12_amplitude_keys_and_inactive_start(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, _ = browser_monitor_controller_pair
+    monitor.get_by_test_id("softkey-r-ekg").click()
+    expect(monitor.get_by_test_id("softkey-start")).to_be_disabled()
+    monitor.get_by_test_id("softkey-ampl-up").click()
+    expect(monitor.get_by_test_id("ecg12-ampl")).to_have_text("20 mm/mV")
+    monitor.get_by_test_id("softkey-ampl-down").click()
+    monitor.get_by_test_id("softkey-ampl-down").click()
+    expect(monitor.get_by_test_id("ecg12-ampl")).to_have_text("5 mm/mV")
+
+
+def test_cpr_keys_are_large(browser_monitor_controller_pair: tuple[Page, Page]):
+    monitor, _ = browser_monitor_controller_pair
+    for key in ("key-aed", "key-analyse", "key-shock"):
+        box = monitor.get_by_test_id(key).bounding_box()
+        assert box["height"] >= 44 and box["width"] >= 44, key

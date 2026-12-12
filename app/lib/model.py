@@ -84,6 +84,8 @@ limit_int = Annotated[int, Field(ge=0, le=999)]
 class SimStateModel(BaseModel):
     sim_mode: Annotated[SimModes, EnumNameSerialiser]
     cpr_active: bool
+    # 12-lead electrodes attached (older room files lack it)
+    leads_attached: bool = False
     transition_time: int
     heart_rate: int
     ecg_morphology: Annotated[SimEcgMorhology, EnumNameSerialiser]
@@ -153,6 +155,7 @@ LIMIT_DATA = [
 _default_data = {
     "sim_mode": "alive",
     "cpr_active": False,
+    "leads_attached": False,
     "transition_time": 0,
     "heart_rate": 67,
     "ecg_morphology": "sinus",

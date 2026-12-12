@@ -61,7 +61,9 @@ export function initMonitorCpr() {
         let rec = sync.get();
         if (!rec) return;
         let cpr = rec.view === "cpr";
-        device.dataset.view = cpr ? "cpr" : "standard";
+        // the 12-lead view is local to each monitor: only leave it for CPR mode
+        if (cpr) device.dataset.view = "cpr";
+        else if (device.dataset.view === "cpr") device.dataset.view = "standard";
         if (cpr !== (lastView === "cpr")) {
             lastView = rec.view;
             if (cpr) $("nibd-menu")?.setAttribute("hidden", "");

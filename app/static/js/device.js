@@ -144,7 +144,69 @@ function initServiceMenu() {
     });
 }
 
+const AMPLITUDES_MM = [5, 10, 20];
+const FILTERS = ["Filter 150 Hz", "Filter 40 Hz"];
+
+function remeasureTraces() {
+    requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+            document.querySelectorAll("sim-trace").forEach((w) => {
+                w.remeasure?.();
+                w.forceNewline?.();
+            }),
+        ),
+    );
+}
+
+// 12-lead ECG view: local to this monitor (leads attached is a controller setting)
+function initEcg12() {
+    let device = document.getElementById("device");
+    let key = (id) => document.querySelector(`[data-testid="${id}"]`);
+    if (!device || !key("softkey-r-ekg")) return;
+    let ampIndex = 1;
+    let filterIndex = 0;
+    let show = (view) => {
+        device.dataset.view = view;
+        document.getElementById("nibd-menu")?.setAttribute("hidden", "");
+        remeasureTraces();
+    };
+    // status line follows the controller's "leads attached" switch (set on data-leads by sync)
+    let state = document.getElementById("ecg12-state");
+    let renderState = () => {
+        state.textContent =
+            state.dataset.leads === "true" ? "Vorschau..." : "Bereit für R-EKG";
+    };
+    renderState();
+    new MutationObserver(renderState).observe(state, {
+        attributes: true,
+        attributeFilter: ["data-leads"],
+    });
+    key("softkey-r-ekg").addEventListener("click", () => show("ecg12"));
+    key("softkey-ecg12-exit").addEventListener("click", () => show("standard"));
+    let applyAmp = () => {
+        let mm = AMPLITUDES_MM[ampIndex];
+        document.getElementById("ecg12-ampl").textContent = `${mm} mm/mV`;
+        document
+            .querySelectorAll("sim-trace.lead-trace")
+            .forEach((el) => (el.ampFactor = mm / 10));
+    };
+    key("softkey-ampl-up").addEventListener("click", () => {
+        ampIndex = Math.min(AMPLITUDES_MM.length - 1, ampIndex + 1);
+        applyAmp();
+    });
+    key("softkey-ampl-down").addEventListener("click", () => {
+        ampIndex = Math.max(0, ampIndex - 1);
+        applyAmp();
+    });
+    // label only: the simulated traces are not filtered
+    key("softkey-filter").addEventListener("click", () => {
+        filterIndex = (filterIndex + 1) % FILTERS.length;
+        document.getElementById("ecg12-filter").textContent = FILTERS[filterIndex];
+    });
+}
+
 export function initDevice() {
+    initEcg12();
     initServiceMenu();
     initQrsKey();
     initNibdMenu();

@@ -505,8 +505,10 @@
                 cursor: pointer;
                 background: #b3261e;
                 color: #fff;
-                font: 700 0.95rem system-ui, sans-serif;
-                padding: 0.5rem 1rem;
+                font: 700 1.3rem system-ui, sans-serif;
+                padding: 1rem 1.6rem;
+                min-width: 8rem;
+                text-align: center;
                 border-radius: 0.4rem;
                 border: 2px solid #ffffff55;
                 b {
@@ -518,8 +520,8 @@
                 all: unset;
                 box-sizing: border-box;
                 cursor: pointer;
-                width: 4.2rem;
-                height: 4.2rem;
+                width: 7rem;
+                height: 7rem;
                 border-radius: 50%;
                 background: #d93025;
                 color: #fff;
@@ -527,11 +529,11 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                font: 700 0.7rem system-ui, sans-serif;
-                border: 3px solid #ffffff88;
+                font: 700 1.1rem system-ui, sans-serif;
+                border: 4px solid #ffffff88;
                 svg {
-                    width: 1.5rem;
-                    height: 1.5rem;
+                    width: 2.6rem;
+                    height: 2.6rem;
                     fill: currentColor;
                 }
             }
@@ -544,6 +546,25 @@
                 outline-offset: 2px;
             }
         }
+        @media (max-width: 899px) {
+            #keypanel {
+                gap: 0.5rem;
+                .fk {
+                    font-size: 1rem;
+                    padding: 0.8rem 0.8rem;
+                    min-width: 0;
+                }
+                .fk-shock {
+                    width: 5.2rem;
+                    height: 5.2rem;
+                    font-size: 0.9rem;
+                    svg {
+                        width: 1.8rem;
+                        height: 1.8rem;
+                    }
+                }
+            }
+        }
         @media (min-width: 900px) and (min-aspect-ratio: 3/2) {
             #unit {
                 flex-direction: row;
@@ -552,20 +573,94 @@
             #unit #device {
                 flex: 0 1 auto;
                 height: 100%;
-                max-width: calc(100% - 9rem);
+                max-width: calc(100% - 11.5rem);
             }
             #keypanel {
                 flex-direction: column;
                 align-self: flex-start;
-                width: 8rem;
+                width: 10rem;
                 padding-top: 1rem;
+                gap: 1.2rem;
             }
         }
 
         /* CPR / defibrillator view */
-        #device:not([data-view="cpr"]) :is(#stripe-capno, #tile-co2, #defib, .cpr-only) {
+        #device:not([data-view="cpr"]) :is(#stripe-capno, #defib, .cpr-only) {
             display: none;
         }
+        #device:not([data-view="cpr"]):not([data-view="ecg12"]) #tile-co2 {
+            display: none;
+        }
+        #device:not([data-view="ecg12"]) :is(#ecg12, .ecg12-only) {
+            display: none;
+        }
+        /* 12-lead view */
+        #device[data-view="ecg12"] :is(#stripe-pleth, .std-only, #nibd-menu) {
+            display: none;
+        }
+        /* the ECG pacemaker keeps its width (and so its beat) but is not shown */
+        #device[data-view="ecg12"] #stripe-ecg {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 4px;
+            visibility: hidden;
+            pointer-events: none;
+            flex: none;
+        }
+        #device[data-view="ecg12"] #tiles {
+            order: -1;
+            flex: 0 0 11%;
+            grid-template-columns: repeat(5, 1fr);
+        }
+        #device #ecg12 {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            .leads {
+                flex: 1 1 0;
+                min-height: 0;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                grid-template-rows: repeat(6, 1fr);
+                grid-auto-flow: column;
+            }
+            .lead {
+                position: relative;
+                min-height: 0;
+                border-bottom: 1px solid var(--dv-line);
+                border-right: 1px solid var(--dv-line);
+                overflow: hidden;
+                .lead-name {
+                    position: absolute;
+                    left: 0.3em;
+                    top: 0.1em;
+                    z-index: 2;
+                    font-weight: 700;
+                    font-size: clamp(0.55rem, min(2.4cqh, 2.4cqw), 1rem);
+                }
+                sim-trace {
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    width: 100%;
+                    transform: none !important;
+                }
+            }
+            .ecg12-status {
+                flex: 0 0 auto;
+                display: flex;
+                justify-content: space-between;
+                gap: 1ch;
+                padding: 0.2em 0.6em;
+                font-size: clamp(0.6rem, min(2.8cqh, 2.8cqw), 1.1rem);
+                background: var(--dv-bar);
+                white-space: nowrap;
+            }
+        }
+
         #device[data-view="cpr"] :is(#stripe-pleth, #tile-nibd, .std-only, #nibd-menu) {
             display: none;
         }
@@ -599,7 +694,7 @@
             }
         }
         /* compact tiles in the thin top row: name and unit left, value right */
-        #device[data-view="cpr"] #tiles .tile-dv {
+        #device:is([data-view="cpr"], [data-view="ecg12"]) #tiles .tile-dv {
             :is(.t-limits, .t-alarm, .t-bar) {
                 display: none;
             }
@@ -616,6 +711,18 @@
                 justify-content: flex-end;
                 sim-readout {
                     font-size: clamp(0.9rem, min(70cqh, 30cqw), 5rem);
+                }
+            }
+            &.tile-nibd {
+                .nibp-map-row,
+                #nibp-timer-widget {
+                    display: none;
+                }
+                #nibp .t-value {
+                    inset: 0 0.3em 0 30cqw;
+                    sim-readout {
+                        font-size: clamp(0.8rem, min(52cqh, 17cqw), 4rem);
+                    }
                 }
             }
         }
@@ -962,6 +1069,65 @@
                 </div>
                 <div class="df-msg" id="df-msg" data-testid="df-message" role="status" aria-live="polite">HLW durchf&uuml;hren</div>
             </section>
+
+            <section id="ecg12" data-testid="ecg12" aria-label="12-Kanal-EKG">
+                <div class="leads">
+                    <div class="lead" data-lead="I">
+                        <span class="lead-name">I</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-I" mode="copycat" pacemaker="ecg" lead-gain="0.7" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="II">
+                        <span class="lead-name">II</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-II" mode="copycat" pacemaker="ecg" lead-gain="1" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="III">
+                        <span class="lead-name">III</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-III" mode="copycat" pacemaker="ecg" lead-gain="0.4" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="aVR">
+                        <span class="lead-name">aVR</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-aVR" mode="copycat" pacemaker="ecg" lead-gain="-0.8" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="aVL">
+                        <span class="lead-name">aVL</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-aVL" mode="copycat" pacemaker="ecg" lead-gain="0.3" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="aVF">
+                        <span class="lead-name">aVF</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-aVF" mode="copycat" pacemaker="ecg" lead-gain="0.8" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="V1">
+                        <span class="lead-name">V1</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-V1" mode="copycat" pacemaker="ecg" lead-gain="-0.5" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="V2">
+                        <span class="lead-name">V2</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-V2" mode="copycat" pacemaker="ecg" lead-gain="-0.2" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="V3">
+                        <span class="lead-name">V3</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-V3" mode="copycat" pacemaker="ecg" lead-gain="0.5" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="V4">
+                        <span class="lead-name">V4</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-V4" mode="copycat" pacemaker="ecg" lead-gain="1" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="V5">
+                        <span class="lead-name">V5</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-V5" mode="copycat" pacemaker="ecg" lead-gain="0.9" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                    <div class="lead" data-lead="V6">
+                        <span class="lead-name">V6</span>
+                        <sim-trace class="lead-trace" height="fill" id="lead-V6" mode="copycat" pacemaker="ecg" lead-gain="0.7" data-sim-enabled="false" morphology="sinus" x-rate="60" data-sim-parameters="ecg_morphology:morphology" stroke-colour="var(--c-ecg)" stroke-width="1"></sim-trace>
+                    </div>
+                </div>
+                <div class="ecg12-status">
+                    <span>6,25 mm/s</span>
+                    <span id="ecg12-ampl" data-testid="ecg12-ampl">10 mm/mV</span>
+                    <span id="ecg12-filter" data-testid="ecg12-filter">Filter 150 Hz</span>
+                    <b id="ecg12-state" data-testid="ecg12-state" data-sim-parameters="leads_attached:data-leads"></b>
+                </div>
+            </section>
         </div>
 
         <div id="softkeys" role="toolbar">
@@ -969,7 +1135,13 @@
                 QRS/PT
                 <svg viewBox="0 0 16 14" aria-hidden="true"><path d="M1 5h3l4-3v10L4 9H1zM11 4c1.5 1.5 1.5 4.500 0 6" /></svg>
             </button>
+            <button type="button" class="sk std-only" style="grid-column: 5" data-testid="softkey-r-ekg">R-EKG</button>
             <button type="button" class="sk std-only" style="grid-column: 6" data-testid="softkey-nibd">NIBD</button>
+            <button type="button" class="sk ecg12-only" style="grid-column: 1" data-testid="softkey-ampl-up">Ampl +</button>
+            <button type="button" class="sk ecg12-only" style="grid-column: 2" data-testid="softkey-ampl-down">Ampl &minus;</button>
+            <button type="button" class="sk ecg12-only" style="grid-column: 3" data-testid="softkey-filter">Filter</button>
+            <button type="button" class="sk ecg12-only" style="grid-column: 5" data-testid="softkey-start" disabled>Start</button>
+            <button type="button" class="sk ecg12-only" style="grid-column: 6" data-testid="softkey-ecg12-exit">Abbr.</button>
             <button type="button" class="sk cpr-only" style="grid-column: 1 / span 2" data-testid="softkey-energy-down">Energie &minus;</button>
             <button type="button" class="sk cpr-only" style="grid-column: 3 / span 2" data-testid="softkey-energy-up">Energie +</button>
             <button type="button" class="sk cpr-only" style="grid-column: 5 / span 2" data-testid="softkey-cpr-exit">Abbr.</button>

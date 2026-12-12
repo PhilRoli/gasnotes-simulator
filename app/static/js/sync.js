@@ -548,6 +548,13 @@ function _monitorStateUpdateSideEffects(states) {
     let rrSourceLabel = document.querySelector("#rr-source");
     if (rrSourceLabel) rrSourceLabel.innerText = rrSource;
 
+    // 12-lead traces: solid only with electrodes attached and the ECG enabled
+    let leadsOn =
+        states["leads_attached"] == true && states["enabler_for_ecg"] == true;
+    document
+        .querySelectorAll("sim-trace.lead-trace")
+        .forEach((el) => (el.dataset.simEnabled = leadsOn));
+
     // PP: pulse rate from the pulse oximeter (needs SpO2, not shown in arrest)
     let ppReadout = document.querySelector("#readout-pp");
     if (ppReadout) {

@@ -731,6 +731,24 @@ page]) #}
         </section>
         <section
             class="sim-input-group"
+            id="leads-panel"
+            {% if data.demo==true %}style="display: none;"{% endif %}
+        >
+            <header>
+                <p>12-lead ECG 📈</p>
+                <input
+                    type="checkbox"
+                    role="switch"
+                    data-testid="controller-leads-attached"
+                    data-sim-input="leads_attached:checked"
+                    class="sim-input-group-switch"
+                    sim-sync
+                />
+            </header>
+            <p>Electrodes attached (the 12-lead view shows traces instead of dashed lines)</p>
+        </section>
+        <section
+            class="sim-input-group"
             id="cpr-panel"
             {% if data.demo==true %}style="display: none;"{% endif %}
         >

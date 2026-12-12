@@ -528,3 +528,22 @@ def test_cpr_record_is_deleted_with_its_expired_room(test_app: Flask):
         assert cpr_path.exists()
         room_helpers.purge_expired_rooms(force=True)
         assert not cpr_path.exists()
+
+
+def test_leads_attached_defaults_off_and_old_room_files_still_load(test_app: Flask):
+    assert DEFAULT_DATA["leads_attached"] is False
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+        old = {k: v for k, v in DEFAULT_DATA.items() if k != "leads_attached"}
+        room_helpers.get_sim_room_path_from_id(room_id).write_text(json.dumps(old))
+        assert room_helpers.get_sim_room_data(room_id).leads_attached is False
+
+
+def test_leads_attached_travels_through_sim_update_and_the_log(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    _send_update(test_app, room_id, leads_attached=True)
+    with test_app.app_context():
+        assert room_helpers.get_sim_room_data(room_id).leads_attached is True
+    (event,) = _read_log(test_app, room_id)
+    assert event["data"]["changes"]["leads_attached"] == {"from": False, "to": True}
