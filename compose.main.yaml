@@ -13,6 +13,7 @@ services:
             - RATELIMIT_ENABLED=1
             - SIM_PROXY_HOPS=1
             - SIM_ROOM_TTL_DAYS=30
+            - SIM_PUBLIC_HOST=sim.rolinek.at
         env_file:
             - .env
         healthcheck:
