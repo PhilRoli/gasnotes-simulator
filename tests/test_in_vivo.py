@@ -225,9 +225,6 @@ def test_controller_cardiac_arrest_modal_works_and_persists_between_refreshes(
     expect(cpr_button).not_to_be_visible()
 
 
-# investigation sending
-# investigation drawer
-# abg machine renders
 # testing js is removed
 # sim-value targeting
 # nibp animation

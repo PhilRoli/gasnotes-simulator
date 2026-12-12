@@ -205,8 +205,8 @@ def test_socket_rejects_bad_rooms_and_survives_garbage(test_app: Flask):
     client = socketio.test_client(test_app, auth={"sim_room_id": room_id})
     assert client.is_connected()
 
-    client.emit("sim-ix", "not json")
-    client.emit("sim-ix", json.dumps({"no_room": 1}))
+    client.emit("sim-run-nibp", "not json")
+    client.emit("sim-run-nibp", json.dumps({"no_room": 1}))
     client.emit("sim-run-nibp", json.dumps({"sim_room_id": "../../etc"}))
     assert client.get_received() == []
 
@@ -231,19 +231,6 @@ def test_demo_data_keeps_core_monitors_on():
     for name in ("ecg", "spo2", "nibp"):
         assert DEMO_DATA[f"enabler_for_{name}"] is True
 
-
-def test_echo_data_json_files_exist_and_are_mp4():
-    from pathlib import Path
-
-    echo = Path(__file__).parent.parent / "app" / "static" / "radiology" / "echo"
-    assert not list(echo.rglob("*.gif"))
-    entries = 0
-    for data_file in echo.rglob("data.json"):
-        for entry in json.loads(data_file.read_text()):
-            entries += 1
-            assert entry["filename"].endswith(".mp4")
-            assert (data_file.parent / entry["filename"]).exists()
-    assert entries == 13
 
 
 def test_monitor_page_uses_german_device_labels(test_client: FlaskClient, test_app: Flask):
@@ -297,18 +284,20 @@ def test_log_skips_updates_without_changes(test_app: Flask):
     assert len(_read_log(test_app, room_id)) == 1
 
 
-def test_log_records_nibp_runs_and_investigations(test_app: Flask):
+def test_log_records_nibp_runs_and_auto_cycling(test_app: Flask):
     with test_app.app_context():
         room_id = room_helpers.open_sim_room()
     socketio = test_app.extensions["socketio"]
     client = socketio.test_client(test_app, auth={"sim_room_id": room_id})
     client.emit("sim-run-nibp", json.dumps({"sim_room_id": room_id}))
-    client.emit("sim-ix", json.dumps({"sim_room_id": room_id, "name": "Echo"}))
+    client.emit(
+        "sim-nibp-state-update",
+        json.dumps({"sim_room_id": room_id, "nibp_auto_cycling": "true"}),
+    )
 
-    assert [e["type"] for e in _read_log(test_app, room_id)] == [
-        "nibp_run",
-        "investigation",
-    ]
+    events = _read_log(test_app, room_id)
+    assert [e["type"] for e in events] == ["nibp_run", "nibp_auto"]
+    assert events[1]["data"] == {"on": True}
 
 
 def test_log_stops_at_the_cap_and_says_so(test_app: Flask):
@@ -372,20 +361,6 @@ def test_preset_validate_endpoint(test_client: FlaskClient):
     for body in ({}, {"state": "x"}, {"state": None}):
         assert test_client.post("/preset/validate", json=body).status_code == 400
     assert test_client.post("/preset/validate", data="not json").status_code == 400
-
-
-def test_investigation_log_entry_keeps_only_known_fields(test_app: Flask):
-    with test_app.app_context():
-        room_id = room_helpers.open_sim_room()
-    socketio = test_app.extensions["socketio"]
-    client = socketio.test_client(test_app, auth={"sim_room_id": room_id})
-    payload = {"sim_room_id": room_id, "name": "Echo" * 200, "junk": "x" * 5000}
-    payload.update({f"k{i}": "y" * 500 for i in range(50)})
-    client.emit("sim-ix", json.dumps(payload))
-
-    (event,) = _read_log(test_app, room_id)
-    assert set(event["data"]) == {"name"}
-    assert len(event["data"]["name"]) == 200
 
 
 def test_log_stops_at_the_byte_cap(test_app: Flask):

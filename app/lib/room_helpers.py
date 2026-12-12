@@ -202,8 +202,6 @@ def _describe_event(e: dict) -> str:
                 for k, v in data.get("changes", {}).items()
             ]
             return "; ".join(parts) or "Update"
-        case "investigation":
-            return f"Investigation sent: {data.get('name') or data.get('url') or 'unknown'}"
         case "nibp_run":
             return "NIBP measurement started"
         case "nibp_auto":

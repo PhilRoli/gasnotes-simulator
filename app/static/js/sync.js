@@ -254,6 +254,7 @@ export function registerControllerSyncEmitter(socket) {
         }
     });
     document.addEventListener("input", (e) => {
+        if (!sendButton) return; // the homepage demo has no Send button
         sendButton.classList.add("red");
         sendButton.value = "Send";
     });

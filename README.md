@@ -35,17 +35,7 @@ Participants can:
 
 - Pause alarms
 - Enable/disable sounds
-- Review [investigations](#investigations)
 - Check an NIBP (including optional auto-cycling)
-
-## Investigations
-
-Facilitators can choose from a curated list of investigations to send to the monitor:
-
-- Arterial and venous gasses (using the Gas Notes ABG Machine)
-- BSL and ketones
-- Plain chest x-rays (from various contributors on [Radiopedia][radiopedia])
-- Echocardiograms (from [Show Me The POCUS][smtp])
 
 ## Architecture
 
@@ -147,6 +137,4 @@ And these closed-source ones:
 [gasnotes-sim]: https://sim.gasnotes.net
 [socketio]: https://socket.io
 [homebrew]: https://brew.sh/
-[smtp]: https://www.showmethepocus.com/
-[radiopedia]: https://radiopaedia.org/?lang=us
 [playwright]:https://playwright.dev/
