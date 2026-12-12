@@ -40,7 +40,10 @@ customElements.define(
             this.pixelsPerSecond = parseInt(this.getAttribute("x-rate")) || 100;
             this.rate = parseInt(this.getAttribute("rate")) || 60;
             this.strokeWidth = parseInt(this.getAttribute("stroke-width")) || 2;
-            this.height = parseInt(this.getAttribute("height")) || 250;
+            this.fillParent = this.getAttribute("height") == "fill";
+            this.height = this.fillParent
+                ? this.measureParentHeight()
+                : parseInt(this.getAttribute("height")) || 250;
             this.maxLayers = parseInt(this.getAttribute("max-layers")) || 10;
             this.y_scale = this.calculateYScale();
             this.y_cursor = this.height / 2; // initial baseline = 50% of this.height
@@ -81,7 +84,7 @@ div.wave {
     width: 0%;
     height: 100%;
     position: relative; /* absolute positioning breaks the width animation */
-    background-color: black;
+    background-color: var(--dv-bg, black); /* erases the previous sweep; matches the theme */
     margin: 0;
     padding: 0;
 }
@@ -110,6 +113,20 @@ path {
                     this.beat(e.detail, false);
                 });
             }
+        }
+
+        // height="fill": use the height of the containing stripe
+        measureParentHeight() {
+            let h = this.parentElement?.clientHeight || 0;
+            return Math.max(60, Math.round(h || 200));
+        }
+
+        // re-read the stripe height (call before forceNewline() after a resize)
+        remeasure() {
+            if (!this.fillParent) return;
+            this.height = this.measureParentHeight();
+            this.y_cursor = this.height / 2;
+            this.waveSet.style.height = `${this.height}px`;
         }
 
         attributeChangedCallback(name, oldValue, newValue) {

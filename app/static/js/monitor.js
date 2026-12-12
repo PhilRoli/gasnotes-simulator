@@ -26,6 +26,10 @@ initialiseNibpTimer();
 attachLocalNibpCycleButton();
 attachMonitorNibpCycleSwitchHandler();
 
+// DEVICE LOOK (theme, clock)
+import { initDevice } from "./device.js";
+initDevice();
+
 // SYNC
 import { registerMonitorSyncReceiver } from "./sync.js";
 registerMonitorSyncReceiver(socket);
@@ -70,7 +74,7 @@ import "./wavemaker2.js";
 window.addEventListener("load", (e) => {
     setTimeout(() => {
         document.querySelector("#ecg").beat(0, true);
-        document.querySelector("#capno").beat(0, true);
+        document.querySelector("#capno")?.beat(0, true);
     }, 300);
 });
 
@@ -81,6 +85,7 @@ window.addEventListener("resize", () => {
     }
     let waves = document.querySelectorAll("sim-trace");
     for (let w of waves) {
+        w.remeasure?.();
         w.forceNewline();
     }
 });
