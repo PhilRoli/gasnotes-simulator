@@ -1,6 +1,6 @@
 import re
 
-from conftest import BASE_URL
+from conftest import BASE_URL, enable_monitors
 from playwright.sync_api import Page, expect
 
 
@@ -32,6 +32,7 @@ def test_browser_renders_monitor_controller_pair(
 
 def test_sending_heart_rate(browser_monitor_controller_pair: tuple[Page, Page]):
     monitor, controller = browser_monitor_controller_pair
+    enable_monitors(controller, 'ecg')
     controller.get_by_test_id("controller-heart-rate").fill("140")
     controller.get_by_role("button", name="Send").click()
     expect(monitor.get_by_test_id("monitor-readout-heart-rate")).to_contain_text(
@@ -41,6 +42,7 @@ def test_sending_heart_rate(browser_monitor_controller_pair: tuple[Page, Page]):
 
 def test_gradual_transition(browser_monitor_controller_pair: tuple[Page, Page]):
     monitor, controller = browser_monitor_controller_pair
+    enable_monitors(controller, 'ecg')
     controller.get_by_test_id("controller-heart-rate").fill("200")
     controller.get_by_text("30s").click()
     controller.get_by_role("button", name="Send").click()
@@ -61,6 +63,7 @@ def test_nibp_toggle_push_state(
     browser_monitor_controller_pair: tuple[Page, Page],
 ):
     monitor, controller = browser_monitor_controller_pair
+    enable_monitors(controller, "nibp")
 
     nibp_timer_widget = monitor.get_by_test_id("readout-nibp-timer")
 
@@ -75,6 +78,7 @@ def test_nibp_button_push_state(
     browser_monitor_controller_pair: tuple[Page, Page],
 ):
     monitor, controller = browser_monitor_controller_pair
+    enable_monitors(controller, "nibp")
 
     sbp_readout = monitor.get_by_test_id("readout-nibp-sbp-delayed")
     dbp_readout = monitor.get_by_test_id("readout-nibp-dbp-delayed")
@@ -167,6 +171,7 @@ def test_state_persists_between_refreshes(
     browser_monitor_controller_pair: tuple[Page, Page],
 ):
     monitor, controller = browser_monitor_controller_pair
+    enable_monitors(controller, 'ecg')
 
     hr_controller = controller.get_by_test_id("controller-heart-rate")
     hr_controller.fill("140")

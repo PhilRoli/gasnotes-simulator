@@ -168,9 +168,9 @@ _default_data = {
     "sbp_noninvasive": 104,
     "dbp_noninvasive": 66,
     "map_noninvasive": 78,
-    "enabler_for_ecg": True,
-    "enabler_for_spo2": True,
-    "enabler_for_nibp": True,
+    "enabler_for_ecg": False,
+    "enabler_for_spo2": False,
+    "enabler_for_nibp": False,
     "enabler_for_art": False,
     "enabler_for_capno": False,
     "arrest_ecg_morphology": "vfib",
@@ -197,7 +197,14 @@ _default_data = {
     "limit_upper_map_noninvasive": 120,
     "limit_lower_map_noninvasive": 60,
 }
-_demo_data = {**_default_data, "enabler_for_capno": True, "enabler_for_art": True}
+_demo_data = {
+    **_default_data,
+    "enabler_for_ecg": True,
+    "enabler_for_spo2": True,
+    "enabler_for_nibp": True,
+    "enabler_for_capno": True,
+    "enabler_for_art": True,
+}
 
 DEFAULT_DATA: SimStateModel = SimStateModel.model_validate(_default_data).model_dump(
     mode="json"

@@ -216,3 +216,16 @@ def test_socket_rejects_bad_rooms_and_survives_garbage(test_app: Flask):
 def test_healthz_is_not_rate_limited(test_client_ratelimited: FlaskClient):
     for _ in range(30):
         assert test_client_ratelimited.get("/healthz").status_code == 200
+
+
+def test_default_data_has_all_enablers_off():
+    enablers = {k: v for k, v in DEFAULT_DATA.items() if k.startswith("enabler_for_")}
+    assert len(enablers) == 5
+    assert not any(enablers.values())
+
+
+def test_demo_data_keeps_core_monitors_on():
+    from app.lib.model import DEMO_DATA
+
+    for name in ("ecg", "spo2", "nibp"):
+        assert DEMO_DATA[f"enabler_for_{name}"] is True
