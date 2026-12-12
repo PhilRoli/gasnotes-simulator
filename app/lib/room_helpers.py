@@ -17,6 +17,7 @@ ROOM_ID_RE = re.compile(r"[A-Z0-9]{6}")
 PURGE_INTERVAL_SECONDS = 3600
 _last_purge = 0.0
 LOG_MAX_EVENTS = 5000
+LOG_MAX_BYTES = 1_000_000
 
 
 def is_valid_room_id(sim_room_id) -> bool:
@@ -139,13 +140,15 @@ def read_log(sim_room_id: str) -> list[dict]:
 def append_log_event(sim_room_id: str, event_type: str, data: dict | None = None) -> bool:
     """Append one event to the room's log. Stops (with one marker line) at LOG_MAX_EVENTS."""
     path = get_log_path_from_id(sim_room_id)
-    count = 0
+    count, size = 0, 0
     if path.exists():
+        size = path.stat().st_size
         with open(path, "r") as f:
             count = sum(1 for _ in f)
-    if count > LOG_MAX_EVENTS:
-        return False
-    if count == LOG_MAX_EVENTS:
+    # full when either cap is reached; one marker line is written, then nothing more
+    if count >= LOG_MAX_EVENTS or size >= LOG_MAX_BYTES:
+        if _log_ends_with_marker(path):
+            return False
         event_type, data = "log_truncated", {}
     event = {
         "t": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
@@ -155,6 +158,12 @@ def append_log_event(sim_room_id: str, event_type: str, data: dict | None = None
     with open(path, "a") as f:
         f.write(json.dumps(event) + "\n")
     return event_type != "log_truncated"
+
+
+def _log_ends_with_marker(path: Path) -> bool:
+    with open(path, "rb") as f:
+        f.seek(max(0, path.stat().st_size - 300))
+        return b'"log_truncated"' in f.read()
 
 
 def diff_states(old: dict, new: dict) -> dict:
