@@ -10,7 +10,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY uv.lock pyproject.toml .python-version .
-RUN uv sync --frozen
+RUN uv sync --frozen --no-dev
 
 # base server
 FROM base AS base_server
@@ -18,14 +18,16 @@ FROM base AS base_server
 COPY app /simulator/app
 CMD uv run --no-sync gunicorn -b 0.0.0.0:8069 --worker-class gevent -w 1 app.wsgi:app
 
-# dev server
+# dev server (also used by the test server, so it needs the dev group)
 FROM base_server AS dev_server
+RUN uv sync --frozen
 
 COPY app /simulator/app
 CMD uv run --no-sync flask --app app.wsgi:app --debug run --host=0.0.0.0 --port=8069
 
 # test runner
 FROM base AS test_runner
+RUN uv sync --frozen
 RUN uv tool run playwright install-deps
 RUN uv tool run playwright install chromium
 

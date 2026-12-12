@@ -10,6 +10,7 @@ services:
         environment:
             - SIM_ROOM_STORE=/sim_rooms
             - RATELIMIT_ENABLED=1
+            - SIM_PROXY_HOPS=${SIM_PROXY_HOPS:-0}
         env_file:
             - .env
         labels:

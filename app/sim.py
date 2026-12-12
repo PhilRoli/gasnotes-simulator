@@ -1,7 +1,6 @@
-def make_app(config_overrides={}):
+def make_app(config_overrides=None):
     import json
     import os
-    import re
 
     import segno
     import webassets
@@ -13,6 +12,7 @@ def make_app(config_overrides={}):
     from flask_socketio import SocketIO, emit, join_room
     from pydantic import ValidationError
     from werkzeug.exceptions import HTTPException
+    from werkzeug.middleware.proxy_fix import ProxyFix
 
     import app.lib.model as model
     from app.lib import custom_jinja_tools, radiology_tools, room_helpers
@@ -33,9 +33,21 @@ def make_app(config_overrides={}):
         SECRET_KEY=os.environ.get("SIM_SECRETKEY"),
         SIM_ROOM_STORE=os.environ.get("SIM_ROOM_STORE"),
         RATELIMIT_ENABLED=os.environ.get("RATELIMIT_ENABLED", "") != "0",
+        # days of inactivity before a sim room is deleted (0 = keep forever)
+        SIM_ROOM_TTL_DAYS=float(os.environ.get("SIM_ROOM_TTL_DAYS", "30")),
+        # number of reverse proxies in front of the app (trusts X-Forwarded-For)
+        SIM_PROXY_HOPS=int(os.environ.get("SIM_PROXY_HOPS", "0")),
     )
     if config_overrides:
         app.config.update(config_overrides)
+    if not app.config.get("SIM_ROOM_STORE"):
+        raise RuntimeError("SIM_ROOM_STORE must be set")
+    os.makedirs(app.config["SIM_ROOM_STORE"], exist_ok=True)
+
+    # correct client IPs for rate limiting when behind a reverse proxy
+    if app.config["SIM_PROXY_HOPS"] > 0:
+        hops = app.config["SIM_PROXY_HOPS"]
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
 
     # socketio
     socketio = SocketIO(app)
@@ -79,6 +91,15 @@ def make_app(config_overrides={}):
     #  / _, _/ /_/ / /_/ / /_/  __(__  )
     # /_/ |_|\____/\__,_/\__/\___/____/
 
+    def require_room(sim_room_id: str) -> str:
+        """Normalise a SimCode and abort unless it is valid and the room exists."""
+        sim_room_id = room_helpers.normalise_room_id(sim_room_id)
+        if not room_helpers.is_valid_room_id(sim_room_id):
+            abort(400, "Invalid SimCode.")
+        if not room_helpers.sim_room_exists(sim_room_id):
+            abort(404, "This sim room does not exist.")
+        return sim_room_id
+
     @app.route("/")
     @limit_fast
     @cache.cached(timeout=600)
@@ -110,7 +131,7 @@ def make_app(config_overrides={}):
             data["title"] = "Simulation Monitor - Connect"
             return render_template("sim_views/sim_connect.html", data=data)
         elif request.method == "POST":
-            sim_room_id = request.form.get("simcode")
+            sim_room_id = request.form.get("simcode") or ""
             sim_room_id = room_helpers.normalise_room_id(sim_room_id)
 
             if room_helpers.sim_room_exists(sim_room_id):
@@ -121,16 +142,7 @@ def make_app(config_overrides={}):
     @app.route("/sim/<string:sim_room_id>")
     @limit_fast
     def sim_index(sim_room_id):
-        # Normalise SimCode (upper case)
-        sim_room_id = room_helpers.normalise_room_id(sim_room_id)
-
-        # Validate SimCode
-        if not bool(re.match(r"^[a-zA-Z0-9]{6}$", sim_room_id)):
-            abort(400, "Invalid SimCode.")
-
-        # Check that room exists
-        if not room_helpers.sim_room_exists(sim_room_id):
-            abort(404, "This sim room does not exist.")
+        sim_room_id = require_room(sim_room_id)
 
         # Assemable page data
         data = {}
@@ -143,16 +155,7 @@ def make_app(config_overrides={}):
     @limit_fast
     @cache.cached(timeout=5)
     def sim_monitor(sim_room_id):
-        # Normalise SimCode (upper case)
-        sim_room_id = room_helpers.normalise_room_id(sim_room_id)
-
-        # Validate SimCode
-        if not bool(re.match(r"^[a-zA-Z0-9]{6}$", sim_room_id)):
-            abort(400, "Invalid SimCode.")
-
-        # Check that room exists
-        if not room_helpers.sim_room_exists(sim_room_id):
-            abort(404, "This sim room does not exist.")
+        sim_room_id = require_room(sim_room_id)
 
         data = {}
         data["fouc_suppressed"] = True
@@ -176,16 +179,7 @@ def make_app(config_overrides={}):
     @limit_fast
     @cache.cached(timeout=5)
     def sim_controller(sim_room_id):
-        # Normalise SimCode (upper case)
-        sim_room_id = room_helpers.normalise_room_id(sim_room_id)
-
-        # Validate SimCode
-        if not bool(re.match(r"^[a-zA-Z0-9]{6}$", sim_room_id)):
-            abort(400, "Invalid SimCode.")
-
-        # Check that room exists
-        if not room_helpers.sim_room_exists(sim_room_id):
-            abort(404, "This sim room does not exist.")
+        sim_room_id = require_room(sim_room_id)
 
         data = {}
         data["fouc_suppressed"] = True
@@ -236,9 +230,26 @@ def make_app(config_overrides={}):
     #  ___/ / /_/ / /__/ ,< /  __/ /_(__  )
     # /____/\____/\___/_/|_|\___/\__/____/
 
+    def parse_room_message(data):
+        """Parse a JSON socket payload. Returns (payload, room_id) or (None, None)."""
+        try:
+            payload = json.loads(data)
+            sim_room_id = room_helpers.normalise_room_id(payload["sim_room_id"])
+        except (TypeError, ValueError, KeyError, AttributeError):
+            app.logger.warning("🚨 SocketIO got a malformed payload. Passing.")
+            return None, None
+        if not room_helpers.sim_room_exists(sim_room_id):
+            app.logger.info("🚨 SocketIO message for a non-existent sim room. Passing.")
+            return None, None
+        return payload, sim_room_id
+
     @socketio.on("connect")
     def handle_connect(auth):
-        sim_room_id = auth["sim_room_id"]
+        sim_room_id = auth.get("sim_room_id") if isinstance(auth, dict) else None
+        if not room_helpers.sim_room_exists(sim_room_id):
+            app.logger.info("🚨 SocketIO connect rejected: bad or unknown sim room.")
+            return False
+        sim_room_id = room_helpers.normalise_room_id(sim_room_id)
         join_room(sim_room_id)
 
         app.logger.info(
@@ -273,43 +284,28 @@ def make_app(config_overrides={}):
     # sendable investigations (e.g. CXR)
     @socketio.on("sim-ix")
     def handle_sim_ix(data):
-        json_data = json.loads(data)
-        sim_room_id = json_data["sim_room_id"]
-
-        # Only send an update if the sim room exists
-        if room_helpers.sim_room_exists(sim_room_id):
-            emit("sim-ix", data, to=sim_room_id)
-            app.logger.info(f"Relayed sim-ix to room {sim_room_id}: {repr(json_data)}")
-        else:
-            app.logger.info(
-                "🚨 SocketIO received a `sim-ix` for a non-exitent sim room. Passing."
-            )
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        emit("sim-ix", data, to=sim_room_id)
+        app.logger.info(f"Relayed sim-ix to room {sim_room_id}: {repr(payload)}")
 
     @socketio.on("sim-run-nibp")
     def handle_sim_run_nibp(data):
-        data = json.loads(data)
-        sim_room_id = data["sim_room_id"]
-
-        # Only send an update if the sim room exists
-        if room_helpers.sim_room_exists(sim_room_id):
-            emit("sim-run-nibp", json.dumps(data), to=sim_room_id)
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        emit("sim-run-nibp", data, to=sim_room_id)
 
     @socketio.on("sim-nibp-state-update")
     def handle_sim_nibp_state_update(data):
-        json_data = json.loads(data)
-        sim_room_id = json_data["sim_room_id"]
-        sim_room_id = room_helpers.normalise_room_id(sim_room_id)
-
-        # Only send an update if the sim room exists
-        if room_helpers.sim_room_exists(sim_room_id):
-            emit("sim-nibp-state-update", data, to=sim_room_id, include_self=False)
-            app.logger.info(
-                f"Relayed sim-nibp-state-update to room {sim_room_id}: {repr(json_data)}"
-            )
-        else:
-            app.logger.info(
-                "🚨 SocketIO received a `sim-nibp-state-update` for a non-exitent sim room. Passing."
-            )
+        payload, sim_room_id = parse_room_message(data)
+        if payload is None:
+            return
+        emit("sim-nibp-state-update", data, to=sim_room_id, include_self=False)
+        app.logger.info(
+            f"Relayed sim-nibp-state-update to room {sim_room_id}: {repr(payload)}"
+        )
 
     #     __  __     __                   __  ___     __  __              __
     #    / / / /__  / /___  ___  _____   /  |/  /__  / /_/ /_  ____  ____/ /____
