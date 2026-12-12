@@ -7,6 +7,27 @@
 
 {% block sim_mainarea %}
     <style>
+        #tagline {
+            text-align: center;
+            margin: 0.4rem 0 0;
+            text-transform: uppercase;
+            font-weight: 800;
+            font-size: clamp(0.95rem, 3vw, 1.6rem);
+            color: #ff8805;
+        }
+        #features {
+            max-width: 36rem;
+            text-align: left;
+            margin: 2rem auto 0;
+            padding: 0 1.5rem;
+            display: grid;
+            gap: 0.6rem;
+            list-style: none;
+            li::before {
+                content: "▸ ";
+                color: #ff8805;
+            }
+        }
         :root {
             scroll-behavior: smooth;
             --spacing-xl: calc(5vh + 5vw);
@@ -232,8 +253,9 @@
         <img
             src="{{ url_for('static', filename='img/sim_banner.svg' ) }}"
             id="mega-wobble"
-            alt="Simulation Monitor: a free tool for medical educators."
+            alt="Simulation Monitor"
         />
+        <p id="tagline">Training monitor for emergency care</p>
         <p
             style="text-align: center; margin: 0.5rem 0 0; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; font-size: 0.85rem"
         >
@@ -273,11 +295,30 @@
     >
         <p>
             <strong
-                >Simulation Monitor is a remote-controlled vitals monitor
-                designed to help you deliver more immersive healthcare
-                simulations.</strong
+                >A remote-controlled patient monitor for healthcare
+                simulation. The facilitator sets the vitals from a phone;
+                participants work on a device-style monitor with German
+                labels.</strong
             >
         </p>
+        <ul id="features">
+            <li>
+                <b>Defibrillator view:</b> AED, Analyse and Schock keys, a
+                2-minute cycle clock and a shock counter.
+            </li>
+            <li>
+                <b>12-lead ECG</b> with attachable electrodes, plus NIBD,
+                SpO2, etCO2 and day/night display.
+            </li>
+            <li>
+                <b>Scenario presets</b> you can export, share and import as
+                files.
+            </li>
+            <li>
+                <b>Debrief log:</b> every change and every shock as a
+                timeline you can download.
+            </li>
+        </ul>
     </section>
     <div id="mega-new">
         <a href="{{ url_for('sim_new') }}" class="button pink sim-start"
