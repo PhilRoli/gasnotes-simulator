@@ -28,6 +28,8 @@ CMD uv run --no-sync flask --app app.wsgi:app --debug run --host=0.0.0.0 --port=
 # test runner
 FROM base AS test_runner
 RUN uv sync --frozen
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+ && rm -rf /var/lib/apt/lists/*
 RUN uv tool run playwright install-deps
 RUN uv tool run playwright install chromium
 
