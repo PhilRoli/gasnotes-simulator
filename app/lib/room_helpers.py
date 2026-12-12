@@ -1,8 +1,10 @@
+import json
 import os
 import re
 import secrets
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import current_app
@@ -14,6 +16,7 @@ ROOM_ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # skips 1, I, 0, O
 ROOM_ID_RE = re.compile(r"[A-Z0-9]{6}")
 PURGE_INTERVAL_SECONDS = 3600
 _last_purge = 0.0
+LOG_MAX_EVENTS = 5000
 
 
 def is_valid_room_id(sim_room_id) -> bool:
@@ -87,9 +90,15 @@ def purge_expired_rooms(force: bool = False) -> int:
         try:
             if ROOM_ID_RE.fullmatch(path.stem) and path.stat().st_mtime < cutoff:
                 path.unlink()
+                get_log_path_from_id(path.stem).unlink(missing_ok=True)
                 removed += 1
         except FileNotFoundError:
             pass
+    # logs whose room is gone
+    for log in Path(current_app.config["SIM_ROOM_STORE"]).glob("*.log.jsonl"):
+        room_id = log.name.removesuffix(".log.jsonl")
+        if ROOM_ID_RE.fullmatch(room_id) and not sim_room_exists(room_id):
+            log.unlink(missing_ok=True)
     return removed
 
 
@@ -101,3 +110,96 @@ def get_sim_room_path_from_id(sim_room_id: str) -> Path:
     path_relative = os.path.join(path_base, sim_room_id + ".txt")
     path_absolute = Path(path_relative).absolute()
     return path_absolute
+
+
+# ---- scenario log -------------------------------------------------------------
+
+
+def get_log_path_from_id(sim_room_id: str) -> Path:
+    sim_room_id = normalise_room_id(sim_room_id)
+    if not ROOM_ID_RE.fullmatch(sim_room_id):
+        raise ValueError("Invalid SimCode.")
+    return Path(current_app.config["SIM_ROOM_STORE"]) / f"{sim_room_id}.log.jsonl"
+
+
+def read_log(sim_room_id: str) -> list[dict]:
+    path = get_log_path_from_id(sim_room_id)
+    if not path.exists():
+        return []
+    events = []
+    with open(path, "r") as f:
+        for line in f:
+            try:
+                events.append(json.loads(line))
+            except ValueError:
+                continue  # skip a damaged line rather than lose the whole log
+    return events
+
+
+def append_log_event(sim_room_id: str, event_type: str, data: dict | None = None) -> bool:
+    """Append one event to the room's log. Stops (with one marker line) at LOG_MAX_EVENTS."""
+    path = get_log_path_from_id(sim_room_id)
+    count = 0
+    if path.exists():
+        with open(path, "r") as f:
+            count = sum(1 for _ in f)
+    if count > LOG_MAX_EVENTS:
+        return False
+    if count == LOG_MAX_EVENTS:
+        event_type, data = "log_truncated", {}
+    event = {
+        "t": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "type": event_type,
+        "data": data or {},
+    }
+    with open(path, "a") as f:
+        f.write(json.dumps(event) + "\n")
+    return event_type != "log_truncated"
+
+
+def diff_states(old: dict, new: dict) -> dict:
+    """Per-field changes between two state dicts: {key: {"from": a, "to": b}}."""
+    return {
+        key: {"from": old.get(key), "to": value}
+        for key, value in new.items()
+        if old.get(key) != value
+    }
+
+
+def render_log_markdown(sim_room_id: str, events: list[dict]) -> str:
+    lines = [f"# Scenario log {sim_room_id}", ""]
+    if not events:
+        return "\n".join(lines + ["No events recorded."]) + "\n"
+    start = datetime.fromisoformat(events[0]["t"])
+    lines += [f"Started {start.astimezone().strftime('%Y-%m-%d %H:%M:%S')}", ""]
+    for e in events:
+        t = datetime.fromisoformat(e["t"])
+        elapsed = int((t - start).total_seconds())
+        stamp = f"+{elapsed // 60:02d}:{elapsed % 60:02d}"
+        lines.append(f"- `{stamp}` {_describe_event(e)}")
+    return "\n".join(lines) + "\n"
+
+
+def _label(key: str) -> str:
+    return key.replace("_", " ").capitalize()
+
+
+def _describe_event(e: dict) -> str:
+    data = e.get("data", {})
+    match e["type"]:
+        case "update":
+            parts = [
+                f"{_label(k)} {v['from']} → {v['to']}"
+                for k, v in data.get("changes", {}).items()
+            ]
+            return "; ".join(parts) or "Update"
+        case "investigation":
+            return f"Investigation sent: {data.get('name') or data.get('url') or 'unknown'}"
+        case "nibp_run":
+            return "NIBP measurement started"
+        case "nibp_auto":
+            return f"NIBP auto-cycling {'on' if data.get('on') else 'off'}"
+        case "log_truncated":
+            return "(log full: later events are not recorded)"
+        case other:
+            return f"{_label(other)} {json.dumps(data)}" if data else _label(other)

@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urljoin
 
 from conftest import BASE_URL, enable_monitors
 from playwright.sync_api import Page, expect
@@ -320,3 +321,63 @@ def test_service_menu_has_connect_and_sim_code(browser_monitor: Page):
 
     browser_monitor.get_by_test_id("svc-connect").click()
     expect(browser_monitor.locator("#connect-modal")).to_be_visible()
+
+
+def test_preset_export_then_import_round_trip(
+    browser_monitor_controller_pair: tuple[Page, Page], tmp_path
+):
+    _, controller = browser_monitor_controller_pair
+    controller.get_by_test_id("controller-heart-rate").fill("133")
+    controller.get_by_test_id("preset-name").fill("Chest pain demo")
+
+    with controller.expect_download() as download_info:
+        controller.get_by_test_id("preset-export").click()
+    download = download_info.value
+    assert download.suggested_filename == "chest-pain-demo.simpreset.json"
+    path = tmp_path / download.suggested_filename
+    download.save_as(path)
+
+    controller.get_by_test_id("controller-heart-rate").fill("70")
+    controller.get_by_test_id("preset-file").set_input_files(path)
+    expect(controller.get_by_test_id("preset-status")).to_contain_text("Loaded")
+    expect(controller.get_by_test_id("controller-heart-rate")).to_have_value("133")
+
+
+def test_preset_import_rejects_bad_files(
+    browser_monitor_controller_pair: tuple[Page, Page], tmp_path
+):
+    _, controller = browser_monitor_controller_pair
+    status = controller.get_by_test_id("preset-status")
+    file_input = controller.get_by_test_id("preset-file")
+
+    garbage = tmp_path / "garbage.json"
+    garbage.write_text("not json at all")
+    file_input.set_input_files(garbage)
+    expect(status).to_contain_text("not valid JSON")
+
+    wrong = tmp_path / "wrong.json"
+    wrong.write_text('{"format": "something-else"}')
+    file_input.set_input_files(wrong)
+    expect(status).to_contain_text("not a scenario preset")
+
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text(
+        '{"format": "gasnotes-sim-preset", "version": 1, "name": "x", "state": {"heart_rate": 1}}'
+    )
+    file_input.set_input_files(invalid)
+    expect(status).to_contain_text("Invalid value")
+
+
+def test_log_export_contains_sent_changes(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    _, controller = browser_monitor_controller_pair
+    controller.get_by_test_id("controller-heart-rate").fill("151")
+    controller.get_by_role("button", name="Send").click()
+    controller.wait_for_timeout(500)
+
+    href = controller.get_by_test_id("log-export").get_attribute("href")
+    response = controller.request.get(urljoin(BASE_URL, href))
+    assert response.ok
+    assert "Heart rate" in response.text()
+    assert "151" in response.text()

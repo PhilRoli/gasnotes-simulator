@@ -4,7 +4,7 @@ def make_app(config_overrides=None):
 
     import segno
     import webassets
-    from flask import Flask, abort, redirect, render_template, request, url_for
+    from flask import Flask, Response, abort, redirect, render_template, request, url_for
     from flask_assets import Environment
     from flask_caching import Cache
     from flask_limiter import Limiter
@@ -17,7 +17,7 @@ def make_app(config_overrides=None):
     import app.lib.model as model
     from app.lib import custom_jinja_tools, radiology_tools, room_helpers
     from app.lib.custom_webassets_filters import ESBuildFilter
-    from app.lib.model import DEFAULT_DATA, DEMO_DATA, SimStateMessage
+    from app.lib.model import DEFAULT_DATA, DEMO_DATA, SimStateMessage, SimStateModel
     #    _____      __
     #   / ___/___  / /___  ______
     #   \__ \/ _ \/ __/ / / / __ \
@@ -158,6 +158,38 @@ def make_app(config_overrides=None):
 
         return render_template("sim_views/sim_index.html", data=data)
 
+    @app.route("/sim/<string:sim_room_id>/log")
+    @limit_fast
+    def sim_log(sim_room_id):
+        sim_room_id = require_room(sim_room_id)
+        text = room_helpers.render_log_markdown(
+            sim_room_id, room_helpers.read_log(sim_room_id)
+        )
+        return Response(
+            text,
+            mimetype="text/markdown",
+            headers={
+                "Content-Disposition": f'attachment; filename="sim-{sim_room_id}-log.md"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.route("/preset/validate", methods=["POST"])
+    @limit_fast
+    def preset_validate():
+        """Check a preset's state against the same model the server uses for sim updates."""
+        payload = request.get_json(silent=True)
+        state = payload.get("state") if isinstance(payload, dict) else None
+        if not isinstance(state, dict):
+            return {"ok": False, "error": "The file does not contain a scenario state."}, 400
+        try:
+            SimStateModel.model_validate(state)
+        except ValidationError as e:
+            first = e.errors()[0]
+            where = ".".join(str(p) for p in first["loc"]) or "state"
+            return {"ok": False, "error": f"Invalid value for {where}: {first['msg']}"}, 400
+        return {"ok": True}
+
     @app.route("/sim/<string:sim_room_id>/monitor")
     @limit_fast
     @cache.cached(timeout=5)
@@ -280,7 +312,17 @@ def make_app(config_overrides=None):
 
         # Only send an update if the sim room exists
         if room_helpers.sim_room_exists(sim_room_id):
+            new_state = msg.updates.model_dump(mode="json")
+            try:
+                old_state = room_helpers.get_sim_room_data(sim_room_id).model_dump(
+                    mode="json"
+                )
+            except Exception:  # new (empty) room: compare against the defaults
+                old_state = DEFAULT_DATA
+            changes = room_helpers.diff_states(old_state, new_state)
             room_helpers.update_sim_room_data_by_id(sim_room_id, msg.updates)
+            if changes:
+                room_helpers.append_log_event(sim_room_id, "update", {"changes": changes})
             emit("sim-update", data, to=sim_room_id)
             app.logger.info(f"Relayed sim-update to room {sim_room_id}: {repr(msg)}")
         else:
@@ -294,6 +336,11 @@ def make_app(config_overrides=None):
         payload, sim_room_id = parse_room_message(data)
         if payload is None:
             return
+        room_helpers.append_log_event(
+            sim_room_id,
+            "investigation",
+            {k: str(v)[:200] for k, v in payload.items() if k != "sim_room_id"},
+        )
         emit("sim-ix", data, to=sim_room_id)
         app.logger.info(f"Relayed sim-ix to room {sim_room_id}: {repr(payload)}")
 
@@ -302,6 +349,7 @@ def make_app(config_overrides=None):
         payload, sim_room_id = parse_room_message(data)
         if payload is None:
             return
+        room_helpers.append_log_event(sim_room_id, "nibp_run")
         emit("sim-run-nibp", data, to=sim_room_id)
 
     @socketio.on("sim-nibp-state-update")
@@ -309,6 +357,11 @@ def make_app(config_overrides=None):
         payload, sim_room_id = parse_room_message(data)
         if payload is None:
             return
+        room_helpers.append_log_event(
+            sim_room_id,
+            "nibp_auto",
+            {"on": str(payload.get("nibp_auto_cycling")).lower() == "true"},
+        )
         emit("sim-nibp-state-update", data, to=sim_room_id, include_self=False)
         app.logger.info(
             f"Relayed sim-nibp-state-update to room {sim_room_id}: {repr(payload)}"
