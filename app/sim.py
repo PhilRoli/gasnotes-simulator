@@ -37,6 +37,8 @@ def make_app(config_overrides=None):
         SIM_ROOM_TTL_DAYS=float(os.environ.get("SIM_ROOM_TTL_DAYS", "30")),
         # number of reverse proxies in front of the app (trusts X-Forwarded-For)
         SIM_PROXY_HOPS=int(os.environ.get("SIM_PROXY_HOPS", "0")),
+        # public hostname shown in "join at ..." hints (never taken from the Host header)
+        SIM_PUBLIC_HOST=os.environ.get("SIM_PUBLIC_HOST", ""),
     )
     if config_overrides:
         app.config.update(config_overrides)
@@ -334,6 +336,7 @@ def make_app(config_overrides=None):
             checked=custom_jinja_tools.checked,
             static_include=custom_jinja_tools.static_include,
             model=model,
+            public_host=app.config["SIM_PUBLIC_HOST"],
         )
 
     return app
