@@ -1,8 +1,5 @@
 // CUSTOM ELEMENTS
 import "./custom_elements/sim-readout.js";
-import "./custom_elements/sim-post.js";
-import "./custom_elements/sim-ix-bsl.js";
-import "./custom_elements/sim-ix-radiograph.js";
 
 // SOCKETS
 import { getSocket } from "./sockets.js";
@@ -33,10 +30,6 @@ initDevice();
 // SYNC
 import { registerMonitorSyncReceiver } from "./sync.js";
 registerMonitorSyncReceiver(socket);
-
-// INVESTIGATIONS
-import { registerInvestigationReceiver } from "./investigations.js";
-registerInvestigationReceiver(socket);
 
 // BEEPS AND BOOPS
 import {

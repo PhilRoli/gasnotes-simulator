@@ -15,7 +15,7 @@ def make_app(config_overrides=None):
     from werkzeug.middleware.proxy_fix import ProxyFix
 
     import app.lib.model as model
-    from app.lib import custom_jinja_tools, radiology_tools, room_helpers
+    from app.lib import custom_jinja_tools, room_helpers
     from app.lib.custom_webassets_filters import ESBuildFilter
     from app.lib.model import DEFAULT_DATA, DEMO_DATA, SimStateMessage, SimStateModel
     #    _____      __
@@ -330,24 +330,6 @@ def make_app(config_overrides=None):
                 "🚨 SocketIO received a `sim-update` for a non-exitent sim room. Passing."
             )
 
-    # sendable investigations (e.g. CXR)
-    @socketio.on("sim-ix")
-    def handle_sim_ix(data):
-        payload, sim_room_id = parse_room_message(data)
-        if payload is None:
-            return
-        room_helpers.append_log_event(
-            sim_room_id,
-            "investigation",
-            {
-                k: str(payload[k])[:200]
-                for k in ("type", "name", "url", "credit")
-                if k in payload
-            },
-        )
-        emit("sim-ix", data, to=sim_room_id)
-        app.logger.info(f"Relayed sim-ix to room {sim_room_id}: {repr(payload)}")
-
     @socketio.on("sim-run-nibp")
     def handle_sim_run_nibp(data):
         payload, sim_room_id = parse_room_message(data)
@@ -387,7 +369,6 @@ def make_app(config_overrides=None):
     def add_jinja2_helpers():
         return dict(
             qrcode=generate_qrcode,
-            radiology=radiology_tools.get_radiology_images,
             value_autoselect=custom_jinja_tools.value_autoselect,
             enabled=custom_jinja_tools.enabled,
             checked=custom_jinja_tools.checked,

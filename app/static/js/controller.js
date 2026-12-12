@@ -2,7 +2,6 @@
 import "./custom_elements/sim-mapgroup";
 import "./custom_elements/sim-slider";
 import "./custom_elements/sim-radiogroup";
-import "./custom_elements/sim-ix-sender";
 import "./presets.js";
 
 // SOCKETS
@@ -105,78 +104,6 @@ simModeSwitch.addEventListener("input", (e) => {
     }
 });
 
-// ABG
-let sendableAbg = document.querySelector("#sendable-abg");
-// let abgButton = document.querySelector("#abg-send");
-// abgButton.addEventListener("click", (e) => {
-//     let message = {
-//         sim_room_id: document.body.dataset.simRoomId,
-//         type: "ABG",
-//         abg_data: sendableAbg.abg_proxy,
-//     };
-//     socket.emit("sim-post", JSON.stringify(message));
-//     document.querySelector("#abg-picker")?.close();
-// });
-let presetPicker = document.querySelector("#abg-presets");
-let presets = {
-    "Acute Respiratory Acidosis": {
-        ph: 7.27,
-        pco2: 77,
-    },
-    "Chronic Respiratory Acidosis": {
-        ph: 7.31,
-        pco2: 61,
-    },
-    HAGMA: {
-        ph: 7.11,
-        pco2: 42,
-    },
-    NAGMA: {
-        ph: 7.11,
-        pco2: 48,
-        cl: 115,
-    },
-    DKA: {
-        ph: 7.05,
-        pco2: 31,
-        bsl: 37,
-        lactate: 1.9,
-        na: 128,
-        k: 3.1,
-        cl: 96,
-        ca: 1.21,
-    },
-    HHS: {
-        ph: 7.36,
-        pco2: 35,
-        bsl: 43,
-        lactate: 0.8,
-        na: 124,
-        k: 3.7,
-        cl: 114,
-        cr: 119,
-    },
-};
-document.addEventListener("DOMContentLoaded", (e) => {
-    for (let p in presets) {
-        let option = document.createElement("option");
-        option.innerText = p;
-        option.value = p;
-        option.parameters = presets[p];
-        presetPicker.insertAdjacentElement("beforeend", option);
-    }
-});
-presetPicker.addEventListener("change", (e) => {
-    let option = e.target.options[e.target.selectedIndex];
-    let parameters = option.parameters;
-    for (let p in parameters) {
-        sendableAbg.abg_proxy[p] = parameters[p];
-    }
-});
-sendableAbg.addEventListener("input", (e) => {
-    presetPicker.selectedIndex = 0;
-});
-
 // NIBP
 import {
     registerNibpAutoCycleStateEmitter,
@@ -188,11 +115,6 @@ registerRemoteNibpCycleEmitter(socket);
 // on/off switch sync
 registerNibpAutoCycleStateEmitter(socket);
 registerNibpAutoCycleStateReceiver(socket);
-
-// INVESTIGATIONS
-import "./custom_elements/sim-picker-radiology";
-// import "./custom_elements/sim-picker-abg";
-import "./custom_elements/sim-ix-bsl";
 
 // RESET
 import {
