@@ -856,12 +856,24 @@ page]) #}
         {% macro rad(name, r) -%}
             <li>
                 <label class="tile">
-                    <img
-                        src="{{ r.url }}"
-                        alt="{{ r.name_pretty }}"
-                        title="{{ r.credit }}"
-                        loading="eager"
-                    />
+                    {% if r.url.endswith(".mp4") %}
+                        <video
+                            src="{{ r.url }}"
+                            title="{{ r.credit }}"
+                            autoplay
+                            loop
+                            muted
+                            playsinline
+                            preload="auto"
+                        ></video>
+                    {% else %}
+                        <img
+                            src="{{ r.url }}"
+                            alt="{{ r.name_pretty }}"
+                            title="{{ r.credit }}"
+                            loading="eager"
+                        />
+                    {% endif %}
                     <span class="label">{{ r.name_pretty }}</span>
                     <input
                         type="radio"

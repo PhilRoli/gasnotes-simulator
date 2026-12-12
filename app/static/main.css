@@ -133,7 +133,8 @@ code {
     line-height: 1.5;
 }
 
-img {
+img,
+video {
     max-width: 100%;
 }
 img.icon {
@@ -1003,7 +1004,8 @@ span.simcode:hover:active {
         text-align: center;
     }
 
-    img.thumbnail {
+    img.thumbnail,
+    video.thumbnail {
         aspect-ratio: 1/1;
     }
 

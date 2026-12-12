@@ -1,3 +1,4 @@
+import json
 import re
 
 import bs4
@@ -229,3 +230,17 @@ def test_demo_data_keeps_core_monitors_on():
 
     for name in ("ecg", "spo2", "nibp"):
         assert DEMO_DATA[f"enabler_for_{name}"] is True
+
+
+def test_echo_data_json_files_exist_and_are_mp4():
+    from pathlib import Path
+
+    echo = Path(__file__).parent.parent / "app" / "static" / "radiology" / "echo"
+    assert not list(echo.rglob("*.gif"))
+    entries = 0
+    for data_file in echo.rglob("data.json"):
+        for entry in json.loads(data_file.read_text()):
+            entries += 1
+            assert entry["filename"].endswith(".mp4")
+            assert (data_file.parent / entry["filename"]).exists()
+    assert entries == 13
