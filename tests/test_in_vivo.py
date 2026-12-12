@@ -229,3 +229,37 @@ def test_controller_cardiac_arrest_modal_works_and_persists_between_refreshes(
 # sim-value targeting
 # nibp animation
 # nibp update on controller -> not before cycle -> appears after cycle
+
+
+def test_monitor_stripes_are_equal_height(browser_monitor: Page):
+    for size in ({"width": 1280, "height": 720}, {"width": 390, "height": 844}):
+        browser_monitor.set_viewport_size(size)
+        browser_monitor.wait_for_timeout(300)
+        heights = [
+            browser_monitor.locator(f"#{stripe}").bounding_box()["height"]
+            for stripe in ("stripe-ecg", "stripe-pleth", "tiles")
+        ]
+        assert max(heights) - min(heights) <= 2, (size, heights)
+
+
+def test_pp_shows_pulse_rate_only_when_spo2_enabled(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, controller = browser_monitor_controller_pair
+    pp = monitor.get_by_test_id("monitor-readout-pp")
+    expect(pp).to_have_text("--")
+
+    enable_monitors(controller, "spo2")
+    expect(pp).to_have_text(re.compile(r"\d+"))
+
+
+def test_theme_toggle_persists(browser_monitor: Page):
+    device = browser_monitor.locator("#device")
+    expect(device).to_have_attribute("data-theme", "night")
+
+    browser_monitor.get_by_test_id("theme-toggle").click()
+    expect(device).to_have_attribute("data-theme", "day")
+
+    browser_monitor.reload()
+    browser_monitor.wait_for_timeout(300)
+    expect(browser_monitor.locator("#device")).to_have_attribute("data-theme", "day")

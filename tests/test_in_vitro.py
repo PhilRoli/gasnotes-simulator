@@ -244,3 +244,14 @@ def test_echo_data_json_files_exist_and_are_mp4():
             assert entry["filename"].endswith(".mp4")
             assert (data_file.parent / entry["filename"]).exists()
     assert entries == 13
+
+
+def test_monitor_page_uses_german_device_labels(test_client: FlaskClient, test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    html = test_client.get(f"/sim/{room_id}/monitor").get_data(as_text=True)
+
+    for label in ("HF", "SpO2", "PP", "NIBD", "Pleth", "1mV"):
+        assert label in html
+    for gone in ("RR (", "ART (", "etCO"):
+        assert gone not in html

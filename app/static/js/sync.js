@@ -92,7 +92,7 @@ class SimTransitionSupervisor {
         // _applyStateToDom(intermediate_state);
         try {
             _applyStateToDomFragment(
-                "#sim-monitor",
+                "#device",
                 "data-sim-parameters",
                 intermediate_state,
             );
@@ -529,7 +529,7 @@ function _monitorStateUpdateSideEffects(states) {
     } else {
     }
     heartRateReadout.dataset.simEnabled = heartRateEnabled;
-    heartRateReadout.classList = heartRateColour;
+    heartRateReadout.classList = heartRateColour; // (device CSS recolours via theme variables)
 
     // RR enabled by ECG or etCO2
     let rrSource = "/min";
@@ -542,6 +542,16 @@ function _monitorStateUpdateSideEffects(states) {
         rrSource = "capno.";
         rrEnabled = true;
     }
-    document.querySelector("#rr-readout").dataset.simEnabled = rrEnabled;
-    document.querySelector("#rr-source").innerText = rrSource;
+    let rrReadout = document.querySelector("#rr-readout");
+    if (rrReadout) rrReadout.dataset.simEnabled = rrEnabled;
+    let rrSourceLabel = document.querySelector("#rr-source");
+    if (rrSourceLabel) rrSourceLabel.innerText = rrSource;
+
+    // PP: pulse rate from the pulse oximeter (needs SpO2, not shown in arrest)
+    let ppReadout = document.querySelector("#readout-pp");
+    if (ppReadout) {
+        ppReadout.dataset.simEnabled =
+            states["enabler_for_spo2"] == true &&
+            states["sim_mode"] != "arrested";
+    }
 }

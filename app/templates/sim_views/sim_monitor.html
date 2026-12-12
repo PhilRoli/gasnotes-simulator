@@ -139,73 +139,270 @@
             }
         }
 
-        /* MONITOR */
+        /* DEVICE SCREEN */
+        #device {
+            --dv-bg: #000;
+            --dv-fg: #e9e9e9;
+            --dv-dim: #8a9094;
+            --dv-bar: #1b1e20;
+            --dv-line: #2c3033;
+            --dv-key: #12347a;
+            --dv-key-fg: #fff;
+            --c-ecg: rgb(76, 209, 55);
+            --c-hf: #f2f2f2;
+            --c-spo2: rgb(0, 168, 255);
+            --c-nibd: rgb(255, 92, 62);
+            --c-co2: rgb(215, 64, 245);
 
-        #sim-monitor {
-            flex-grow: 1;
-            /* takes up full height, since its container is a flex column with only one member */
-            display: grid;
-            grid-template-columns: 1fr clamp(15rem, 25vh, 18rem);
-            grid-template-rows: repeat(auto-fill, 1fr);
-            gap: 1rem;
-            padding: 1rem;
+            &[data-theme="day"] {
+                --dv-bg: #f6f8f8;
+                --dv-fg: #111;
+                --dv-dim: #555;
+                --dv-bar: #d4d7d7;
+                --dv-line: #c4c8c8;
+                --dv-key: #0b2b8c;
+                --c-ecg: #111;
+                --c-hf: #111;
+                --c-spo2: #0a1aa8;
+                --c-nibd: #b3261e;
+                --c-co2: #7a1fa2;
+            }
+
+            flex: 1 1 0;
+            min-height: 0;
+            align-self: center;
+            aspect-ratio: 4 / 3;
+            max-width: 100%;
+            display: flex;
+            flex-direction: column;
+            background: var(--dv-bg);
+            color: var(--dv-fg);
             font-family:
-                Bahnschrift, "DIN Alternate", "Franklin Gothic Medium",
-                "Nimbus Sans Narrow", sans-serif-condensed, sans-serif;
+                "DejaVu Sans", Verdana, "Segoe UI", system-ui, sans-serif;
+            container-type: size;
+            overflow: hidden;
+            border: 2px solid var(--dv-line);
 
-            & > * {
+            #statusbar {
+                flex: 0 0 auto;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1ch;
+                padding: 0.15em 0.6em;
+                background: var(--dv-bar);
+                font-size: clamp(0.6rem, min(3.2cqh, 3.2cqw), 1.3rem);
+                line-height: 1.4;
+                white-space: nowrap;
+
+                .sb-right {
+                    display: flex;
+                    align-items: center;
+                    gap: 1.2ch;
+                }
+                svg {
+                    height: 1.1em;
+                    width: auto;
+                    fill: none;
+                    stroke: currentColor;
+                    stroke-width: 1.6;
+                    vertical-align: middle;
+                }
+                button {
+                    all: unset;
+                    cursor: pointer;
+                    display: inline-flex;
+                    padding: 0 0.3em;
+                }
+            }
+
+            #stripes {
+                flex: 1 1 0;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .stripe {
+                flex: 1 1 0;
+                min-height: 0;
                 position: relative;
-                /* needed to position the sim-trace elements absolutely */
+                border-bottom: 2px solid var(--dv-line);
+                overflow: hidden;
+
+                .stripe-label {
+                    position: absolute;
+                    top: 0.2em;
+                    left: 0.5em;
+                    z-index: 2;
+                    font-weight: 700;
+                    font-size: clamp(0.65rem, 3cqh, 1.1rem);
+                }
+                .calib {
+                    position: absolute;
+                    left: 0.4em;
+                    bottom: 0.2em;
+                    z-index: 2;
+                    font-size: clamp(0.55rem, 2.2cqh, 0.8rem);
+                    line-height: 1;
+                    svg {
+                        display: block;
+                        height: 2.4em;
+                        stroke: currentColor;
+                        fill: none;
+                        stroke-width: 1.4;
+                    }
+                }
+                sim-trace {
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    width: 100%;
+                    transform: none !important;
+                    color: inherit;
+                }
+                &#stripe-pleth .stripe-label {
+                    color: var(--c-spo2);
+                }
             }
 
-            & div:has(> sim-trace) {
-                max-width: 100%;
+            #tiles {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
             }
 
-            & sim-trace {
-                width: 100%;
+            .tile-dv {
+                position: relative;
+                container-type: size;
+                border-right: 2px solid var(--dv-line);
+                padding: 0.3em 0.5em;
+                min-width: 0;
+                overflow: hidden;
 
-                /* left: ??px is set dynamically in wavemaker2.js */
+                &:last-child {
+                    border-right: 0;
+                }
+
+                .t-name {
+                    position: absolute;
+                    left: 0.4em;
+                    top: 0.2em;
+                    font-weight: 800;
+                    font-size: min(15cqh, 22cqw);
+                    line-height: 1;
+                }
+                .t-unit {
+                    position: absolute;
+                    left: 0.5em;
+                    top: 26cqh;
+                    font-size: min(8cqh, 11cqw);
+                }
+                .t-alarm {
+                    position: absolute;
+                    right: 0.4em;
+                    top: 0.3em;
+                    height: min(12cqh, 14cqw);
+                    stroke: currentColor;
+                    fill: none;
+                    stroke-width: 1.6;
+                }
+                .t-limits {
+                    position: absolute;
+                    right: 0.4em;
+                    top: 14cqh;
+                    bottom: 0.4em;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                    align-items: flex-end;
+                    font-size: min(8cqh, 11cqw);
+                    line-height: 1;
+                    sim-readout {
+                        font-size: inherit !important;
+                        padding: 0 !important;
+                        line-height: 1;
+                    }
+                }
+                .t-bar {
+                    position: absolute;
+                    left: 20cqw;
+                    top: 26cqh;
+                    width: 32cqw;
+                    height: 8cqh;
+                    border: 1.5px solid currentColor;
+                }
+                .t-value {
+                    position: absolute;
+                    inset: 34cqh 0 0 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    sim-readout {
+                        font-size: clamp(1.2rem, min(42cqh, 48cqw), 9rem);
+                        font-weight: 800;
+                        line-height: 1;
+                    }
+                }
+
+                &.tile-hf {
+                    color: var(--c-hf);
+                }
+                &.tile-spo2,
+                &.tile-pp {
+                    color: var(--c-spo2);
+                }
+                &.tile-nibd {
+                    color: var(--c-nibd);
+                }
+                sim-readout {
+                    color: inherit !important;
+                    &:not([hidden]) {
+                        display: inline-block;
+                        padding: 0.05em;
+                    }
+                }
+            }
+
+            #nibp {
                 position: absolute;
+                inset: 0;
 
-                /* transform: scaleY varies according to height (see below media queries) */
-                transform-origin: top;
-                transform: scaleY(0.75);
-            }
-
-            @media only screen and (min-height: 800px) {
-                sim-trace {
-                    transform: scaleY(1) !important;
+                .t-value {
+                    flex-direction: column;
+                    gap: 0.1em;
+                    inset: 30cqh 0 0 0;
+                    sim-readout {
+                        font-size: clamp(0.9rem, min(26cqh, 21cqw), 6rem);
+                    }
+                }
+                .nibp-sbpdbp {
+                    display: flex;
+                    flex-wrap: nowrap;
+                    white-space: nowrap;
+                }
+                .nibp-map-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 1ch;
+                    font-weight: 700;
+                    font-size: min(12cqh, 10cqw);
+                    sim-readout {
+                        font-size: min(14cqh, 12cqw) !important;
+                    }
+                }
+                #nibp-timer-widget {
+                    position: absolute;
+                    right: 0.4em;
+                    bottom: 0.3em;
+                    background: var(--c-nibd);
+                    color: var(--dv-bg);
+                    font-size: 7cqh;
+                    padding: 0 0.5ch;
+                }
+                #nibp-timer-widget[data-sim-enabled="true"] {
+                    visibility: hidden;
                 }
             }
-
-            @media only screen and (min-height: 1000px) {
-                sim-trace {
-                    transform: scaleY(1.25) !important;
-                }
-            }
-
-            @media only screen and (min-height: 1200px) {
-                sim-trace {
-                    transform: scaleY(1.5) !important;
-                }
-            }
-        }
-
-        body[data-sim-demo-mode="true"] {
-            #sim-monitor {
-                padding-bottom: 0;
-            }
-        }
-        sim-readout {
-            &:not([hidden]) {
-                /* get rid of excessive padding seen on inline elements, makes the alarm background look neat */
-                display: inline-block;
-                padding: 0.1em;
-            }
-
-            font-size: clamp(3rem, calc(18vh - 5rem), 10rem);
-            line-height: 0.9;
         }
 
         /* alarm styling */
@@ -216,36 +413,8 @@
             background-color: currentColor;
 
             span {
-                color: white;
+                color: var(--dv-bg, black);
             }
-
-            &.white {
-                span {
-                    color: black;
-                }
-            }
-        }
-
-        .readout-label {
-            font-size: 1rem;
-            margin: 0;
-        }
-
-        #bp-readout sim-readout {
-            font-size: clamp(3rem, calc(10vh - 2.5rem), 5rem) !important;
-        }
-        #nibp sim-readout {
-            font-size: clamp(3rem, calc(18vh - 5rem), min(10rem, 12vw));
-        }
-
-        #nibp-timer-widget {
-            background-color: var(--color-purple);
-            height: 1rem;
-            width: 50px;
-            padding: 0 0.5ch;
-        }
-        #nibp-timer-widget[data-sim-enabled="true"] {
-            visibility: hidden;
         }
 
         sim-post {
@@ -502,27 +671,6 @@
             }
         }
 
-        /* phone screens */
-        @media (max-height: 700px), (max-width: 600px) {
-            #sim-monitor {
-                grid-template-columns: repeat(2, 1fr) !important;
-                grid-template-rows: repeat(auto-fill, 1fr) !important;
-
-                & div:has(> sim-trace) {
-                    display: none;
-                }
-            }
-
-            sim-readout {
-                font-size: clamp(1rem, 10vh, 4rem) !important;
-            }
-
-            #bp-readout sim-readout,
-            #nibp sim-readout {
-                font-size: clamp(1rem, 5vh, 4rem) !important;
-            }
-        }
-
         @media only screen and (max-width: 850px) {
             #resources {
                 --tray-height: 90vh;
@@ -558,172 +706,176 @@
         }
     </style>
 
-    <div id="sim-monitor">
-        <div>
-            <sim-trace
-                height="200"
-                id="ecg"
-                data-sim-parameters="ecg_morphology:morphology heart_rate:rate enabler_for_ecg:data-sim-enabled"
-                stroke-colour="rgb(76, 209, 55)"
-            ></sim-trace>
-        </div>
-        <div>
-            <p class="readout-label">HR (/min)</p>
-            <sim-readout
-                id="heart-rate"
-                class="green"
-                data-testid="monitor-readout-heart-rate"
-                {# enabling/disabling handled in a special case elsewhere, needs complex logic #}
-                data-sim-parameters="heart_rate limit_lower_hr:data-sim-limit-low limit_upper_hr:data-sim-limit-high"
-                data-sim-wobble-min="0"
-                data-sim-wobble="3"
-            ></sim-readout>
-        </div>
-        <div>
-            <sim-trace
-                height="200"
-                id="spo2"
-                data-sim-parameters="spo2_morphology:morphology enabler_for_spo2:data-sim-enabled"
-                mode="copycat"
-                pacemaker="ecg"
-                stroke-colour="rgb(0, 168, 255)"
-            ></sim-trace>
-        </div>
-        <div>
-            <p class="readout-label">SpO<sub>2</sub> (%)</p>
-            <sim-readout
-                id="readout-spo2"
-                class="blue"
-                data-testid="monitor-readout-spo2"
-                data-sim-parameters="spo2 enabler_for_spo2:data-sim-enabled limit_lower_spo2:data-sim-limit-low limit_upper_spo2:data-sim-limit-high"
-                data-sim-wobble="2"
-                data-sim-wobble-max="100"
-                data-sim-wobble-min="0"
-            ></sim-readout>
-        </div>
-        <div>
-            <sim-trace
-                height="200"
-                mode="copycat"
-                pacemaker="ecg"
-                stroke-colour="rgb(232, 65, 24)"
-                data-sim-parameters="artline_morphology:morphology enabler_for_art:data-sim-enabled"
-            ></sim-trace>
-        </div>
-        <div id="bp-readout">
-            <p class="readout-label">ART (mmHg)</p>
-            <div class="flex wrap">
-                <sim-readout
-                    class="red"
-                    data-sim-suffix=" / "
-                    data-sim-parameters="sbp_invasive enabler_for_art:data-sim-enabled limit_lower_sbp_invasive:data-sim-limit-low limit_upper_sbp_invasive:data-sim-limit-high"
-                ></sim-readout>
-                <sim-readout
-                    class="red"
-                    data-sim-parameters="dbp_invasive enabler_for_art:data-sim-enabled limit_lower_dbp_invasive:data-sim-limit-low limit_upper_dbp_invasive:data-sim-limit-high"
-                ></sim-readout>
-            </div>
-            <sim-readout
-                data-sim-prefix="("
-                data-sim-suffix=")"
-                class="red"
-                data-sim-parameters="map_invasive enabler_for_art:data-sim-enabled limit_lower_map_invasive:data-sim-limit-low limit_upper_map_invasive:data-sim-limit-high"
-            ></sim-readout>
-        </div>
-        <div>
-            <sim-trace
-                id="capno"
-                height="200"
-                fill-opacity="0.15"
-                fill-colour="rgb(251, 197, 49)"
-                stroke-colour="rgb(251, 197, 49)"
-                data-sim-parameters="capno_morphology:morphology respiratory_rate:rate etco2:data-scalar enabler_for_capno:data-sim-enabled"
-                x-rate="60"
-                y-scale="1"
-                data-scale-min="0.05"
-                data-scale-max="1.5"
-                data-scale-m="0.025"
-                data-scale-c="0"
-            ></sim-trace>
-        </div>
-        <div id="etco2">
-            <p class="readout-label">etCO<sub>2</sub> (mmHg)</p>
-            <sim-readout
-                class="yellow"
-                data-sim-parameters="etco2 enabler_for_capno:data-sim-enabled limit_lower_etco2:data-sim-limit-low limit_upper_etco2:data-sim-limit-high"
-                sim-transitionable="true"
-                data-sim-wobble="2"
-                data-sim-wobble-min="0"
-            ></sim-readout>
-        </div>
-        <audio
-            id="nibp-audio"
-            src="{{ url_for('static', filename='audio/nibp.mp3') }}"
-            preload="auto"
-        ></audio>
-        <div id="nibp">
-            <p class="readout-label">
-                NIBP (mmHg)
+    <div id="device" data-theme="night">
+        <div id="statusbar">
+            <span>Pat.ID n/a</span>
+            <span
+                ><svg viewBox="0 0 12 16" aria-hidden="true">
+                    <path d="M2 1h8M2 15h8M3 1c0 4 6 4 6 7s-6 3-6 7M9 1c0 4-6 4-6 7s6 3 6 7" />
+                </svg>
+                <span id="device-elapsed" data-testid="device-elapsed">0:00</span></span
+            >
+            <span class="sb-right">
                 <span
-                    id="nibp-timer-widget"
-                    data-testid="readout-nibp-timer"
-                    data-sim-enabled="true"
-                    >Auto 02:00</span
+                    ><svg viewBox="0 0 10 16" aria-hidden="true">
+                        <rect x="1" y="3" width="8" height="12" rx="1" />
+                        <path d="M4 1h2" />
+                    </svg>
+                    413 min</span
                 >
-            </p>
-            <!-- slow-updating -->
-            <div class="flex wrap">
-                <sim-readout
-                    class="purple"
-                    data-testid="readout-nibp-sbp-delayed"
-                    data-sim-delayed-datasource="sbp_noninvasive"
-                    data-sim-parameters="enabler_for_nibp:data-sim-enabled limit_lower_sbp_noninvasive:data-sim-limit-low limit_upper_sbp_noninvasive:data-sim-limit-high"
-                ></sim-readout>
-                <sim-readout
-                    class="purple"
-                    data-sim-prefix=" / "
-                    data-testid="readout-nibp-dbp-delayed"
-                    data-sim-delayed-datasource="dbp_noninvasive"
-                    data-sim-parameters="enabler_for_nibp:data-sim-enabled limit_lower_dbp_noninvasive:data-sim-limit-low limit_upper_dbp_noninvasive:data-sim-limit-high"
-                ></sim-readout>
-                <sim-readout
-                    class="purple"
-                    data-sim-prefix="("
-                    data-sim-suffix=")"
-                    data-sim-delayed-datasource="map_noninvasive"
-                    data-sim-parameters="enabler_for_nibp:data-sim-enabled limit_lower_map_noninvasive:data-sim-limit-low limit_upper_map_noninvasive:data-sim-limit-high"
-                ></sim-readout>
-            </div>
-            <!-- live-updating -->
-            <sim-readout
-                class="purple"
-                data-sim-parameters="sbp_noninvasive"
-                hidden
-            ></sim-readout>
-            <sim-readout
-                data-sim-prefix=" / "
-                data-sim-parameters="dbp_noninvasive"
-                class="purple"
-                hidden
-            ></sim-readout>
-            <sim-readout
-                data-sim-prefix="("
-                data-sim-suffix=")"
-                data-sim-parameters="map_noninvasive"
-                class="purple"
-                hidden
-            ></sim-readout>
+                <button
+                    type="button"
+                    id="theme-toggle"
+                    data-testid="theme-toggle"
+                    aria-label="Tag/Nacht"
+                    title="Tag/Nacht"
+                >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <circle cx="8" cy="8" r="5.5" />
+                        <path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor" />
+                    </svg>
+                </button>
+            </span>
         </div>
-        <div>
-            <p class="readout-label">RR (<span id="rr-source"></span>)</p>
-            <sim-readout
-                id="rr-readout"
-                class="white"
-                data-sim-parameters="respiratory_rate limit_lower_rr:data-sim-limit-low limit_upper_rr:data-sim-limit-high"
-                sim-transitionable="true"
-                data-sim-wobble="1"
-                data-sim-wobble-min="0"
-            ></sim-readout>
+
+        <div id="stripes">
+            <section class="stripe" id="stripe-ecg">
+                <span class="stripe-label">EKG</span>
+                <span class="calib"
+                    ><svg viewBox="0 0 14 24" aria-hidden="true">
+                        <path d="M1 23V22h3V2h6v20h3" />
+                    </svg>
+                    1mV</span
+                >
+                <sim-trace
+                    height="fill"
+                    id="ecg"
+                    data-sim-parameters="ecg_morphology:morphology heart_rate:rate enabler_for_ecg:data-sim-enabled"
+                    stroke-colour="var(--c-ecg)"
+                ></sim-trace>
+            </section>
+
+            <section class="stripe" id="stripe-pleth">
+                <span class="stripe-label">Pleth</span>
+                <sim-trace
+                    height="fill"
+                    id="spo2"
+                    data-sim-parameters="spo2_morphology:morphology enabler_for_spo2:data-sim-enabled"
+                    mode="copycat"
+                    pacemaker="ecg"
+                    stroke-colour="var(--c-spo2)"
+                ></sim-trace>
+            </section>
+
+            <section class="stripe" id="tiles">
+                <div class="tile-dv tile-hf" id="tile-hf">
+                    <span class="t-name">HF</span>
+                    <span class="t-unit">1/min</span>
+                    <svg class="t-alarm" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 1l7 12H1z" /></svg>
+                    <span class="t-limits">
+                        <sim-readout data-sim-parameters="limit_upper_hr"></sim-readout>
+                        <sim-readout data-sim-parameters="limit_lower_hr"></sim-readout>
+                    </span>
+                    <div class="t-value">
+                        <sim-readout
+                            id="heart-rate"
+                            data-testid="monitor-readout-heart-rate"
+                            {# enabling/disabling handled in a special case elsewhere, needs complex logic #}
+                            data-sim-parameters="heart_rate limit_lower_hr:data-sim-limit-low limit_upper_hr:data-sim-limit-high"
+                            data-sim-wobble-min="0"
+                            data-sim-wobble="3"
+                        ></sim-readout>
+                    </div>
+                </div>
+
+                <div class="tile-dv tile-spo2" id="tile-spo2">
+                    <span class="t-name">SpO2</span>
+                    <span class="t-unit">%</span>
+                    <span class="t-bar" aria-hidden="true"></span>
+                    <svg class="t-alarm" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 1l7 12H1z" /></svg>
+                    <span class="t-limits">
+                        <sim-readout data-sim-parameters="limit_upper_spo2"></sim-readout>
+                        <sim-readout data-sim-parameters="limit_lower_spo2"></sim-readout>
+                    </span>
+                    <div class="t-value">
+                        <sim-readout
+                            id="readout-spo2"
+                            data-testid="monitor-readout-spo2"
+                            data-sim-parameters="spo2 enabler_for_spo2:data-sim-enabled limit_lower_spo2:data-sim-limit-low limit_upper_spo2:data-sim-limit-high"
+                            data-sim-wobble="2"
+                            data-sim-wobble-max="100"
+                            data-sim-wobble-min="0"
+                        ></sim-readout>
+                    </div>
+                </div>
+
+                <div class="tile-dv tile-pp" id="tile-pp">
+                    <span class="t-name">PP</span>
+                    <span class="t-unit">1/min</span>
+                    <svg class="t-alarm" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 1l7 12H1z" /></svg>
+                    <span class="t-limits">
+                        <sim-readout data-sim-parameters="limit_upper_hr"></sim-readout>
+                        <sim-readout data-sim-parameters="limit_lower_hr"></sim-readout>
+                    </span>
+                    <div class="t-value">
+                        <sim-readout
+                            id="readout-pp"
+                            data-testid="monitor-readout-pp"
+                            data-sim-parameters="heart_rate enabler_for_spo2:data-sim-enabled limit_lower_hr:data-sim-limit-low limit_upper_hr:data-sim-limit-high"
+                            data-sim-wobble-min="0"
+                            data-sim-wobble="3"
+                        ></sim-readout>
+                    </div>
+                </div>
+
+                <div class="tile-dv tile-nibd" id="tile-nibd">
+                    <span class="t-name">NIBD</span>
+                    <span class="t-unit">mmHg</span>
+                    <svg class="t-alarm" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 1l7 12H1z" /></svg>
+                    <audio
+                        id="nibp-audio"
+                        src="{{ url_for('static', filename='audio/nibp.mp3') }}"
+                        preload="auto"
+                    ></audio>
+                    <div id="nibp">
+                        <span
+                            id="nibp-timer-widget"
+                            data-testid="readout-nibp-timer"
+                            data-sim-enabled="true"
+                            >Auto 02:00</span
+                        >
+                        <div class="t-value">
+                            <!-- slow-updating -->
+                            <div class="nibp-sbpdbp">
+                                <sim-readout
+                                    data-testid="readout-nibp-sbp-delayed"
+                                    data-sim-delayed-datasource="sbp_noninvasive"
+                                    data-sim-parameters="enabler_for_nibp:data-sim-enabled limit_lower_sbp_noninvasive:data-sim-limit-low limit_upper_sbp_noninvasive:data-sim-limit-high"
+                                ></sim-readout>
+                                <sim-readout
+                                    data-sim-prefix="/"
+                                    data-testid="readout-nibp-dbp-delayed"
+                                    data-sim-delayed-datasource="dbp_noninvasive"
+                                    data-sim-parameters="enabler_for_nibp:data-sim-enabled limit_lower_dbp_noninvasive:data-sim-limit-low limit_upper_dbp_noninvasive:data-sim-limit-high"
+                                ></sim-readout>
+                            </div>
+                            <div class="nibp-map-row">
+                                <sim-readout
+                                    data-sim-prefix="("
+                                    data-sim-suffix=")"
+                                    data-sim-delayed-datasource="map_noninvasive"
+                                    data-sim-parameters="enabler_for_nibp:data-sim-enabled limit_lower_map_noninvasive:data-sim-limit-low limit_upper_map_noninvasive:data-sim-limit-high"
+                                ></sim-readout>
+                                <span id="nibp-stars" aria-hidden="true">☆☆☆</span>
+                            </div>
+                        </div>
+                        <!-- live-updating -->
+                        <sim-readout data-sim-parameters="sbp_noninvasive" hidden></sim-readout>
+                        <sim-readout data-sim-prefix=" / " data-sim-parameters="dbp_noninvasive" hidden></sim-readout>
+                        <sim-readout data-sim-prefix="(" data-sim-suffix=")" data-sim-parameters="map_noninvasive" hidden></sim-readout>
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
 
