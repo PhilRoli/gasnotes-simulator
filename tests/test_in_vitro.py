@@ -149,3 +149,65 @@ def test_all_output_parameters_are_present_in_default_data(
     assert found_keys.issubset(known_keys), (
         f"Monitor has referenced the following parameters that do not exist in the default data: {found_keys.difference(known_keys)}"
     )
+
+
+def test_room_id_validation(test_app: Flask):
+    with test_app.app_context():
+        for bad in ["", "ABC", "ABCDEFG", "../etc/passwd", "AB/DEF", None, 123456]:
+            assert not room_helpers.is_valid_room_id(bad)
+            assert not room_helpers.sim_room_exists(bad)
+        assert room_helpers.is_valid_room_id("abc234")
+
+
+def test_state_write_is_atomic_and_leaves_no_temp_files(test_app: Flask):
+    from app.lib.model import SimStateModel
+
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+        state = SimStateModel.model_validate(DEFAULT_DATA)
+        room_helpers.update_sim_room_data_by_id(room_id, state)
+        assert room_helpers.get_sim_room_data(room_id) == state
+        store = room_helpers.get_sim_room_path_from_id(room_id).parent
+        assert not list(store.glob(".*.tmp"))
+
+
+def test_expired_rooms_are_purged(test_app: Flask):
+    import os
+    import time
+
+    with test_app.app_context():
+        old_id = room_helpers.open_sim_room()
+        fresh_id = room_helpers.open_sim_room()
+        old_path = room_helpers.get_sim_room_path_from_id(old_id)
+        past = time.time() - 60 * 86400
+        os.utime(old_path, (past, past))
+
+        assert room_helpers.purge_expired_rooms(force=True) >= 1
+        assert not room_helpers.sim_room_exists(old_id)
+        assert room_helpers.sim_room_exists(fresh_id)
+
+
+def test_connect_post_without_simcode_404s(test_client: FlaskClient):
+    assert test_client.post("/connect", data={}).status_code == 404
+
+
+def test_socket_rejects_bad_rooms_and_survives_garbage(test_app: Flask):
+    import json
+
+    socketio = test_app.extensions["socketio"]
+    for auth in [None, {}, {"sim_room_id": "NOPE00"}, {"sim_room_id": "../x"}]:
+        client = socketio.test_client(test_app, auth=auth)
+        assert not client.is_connected()
+
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    client = socketio.test_client(test_app, auth={"sim_room_id": room_id})
+    assert client.is_connected()
+
+    client.emit("sim-ix", "not json")
+    client.emit("sim-ix", json.dumps({"no_room": 1}))
+    client.emit("sim-run-nibp", json.dumps({"sim_room_id": "../../etc"}))
+    assert client.get_received() == []
+
+    client.emit("sim-run-nibp", json.dumps({"sim_room_id": room_id}))
+    assert [m["name"] for m in client.get_received()] == ["sim-run-nibp"]

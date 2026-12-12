@@ -1,8 +1,9 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14.0"
 required-markers = [
     "platform_machine == 'aarch64' and sys_platform == 'linux'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
 ]
 
 [[package]]
@@ -298,12 +299,16 @@ dependencies = [
     { name = "gevent" },
     { name = "gunicorn" },
     { name = "lxml" },
-    { name = "playwright" },
     { name = "pydantic" },
+    { name = "segno" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "playwright" },
     { name = "pytest" },
     { name = "pytest-playwright" },
     { name = "pytest-xdist" },
-    { name = "segno" },
 ]
 
 [package.metadata]
@@ -319,12 +324,16 @@ requires-dist = [
     { name = "gevent", specifier = ">=25.9.1" },
     { name = "gunicorn", specifier = ">=23.0.0" },
     { name = "lxml", specifier = ">=6.0.2" },
-    { name = "playwright", specifier = ">=1.58.0" },
     { name = "pydantic", specifier = ">=2.12.5" },
+    { name = "segno", specifier = ">=1.6.6" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "playwright", specifier = ">=1.58.0" },
     { name = "pytest", specifier = ">=9.0.2" },
     { name = "pytest-playwright", specifier = ">=0.7.2" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
-    { name = "segno", specifier = ">=1.6.6" },
 ]
 
 [[package]]

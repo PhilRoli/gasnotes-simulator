@@ -1,0 +1,23 @@
+name: CI
+
+on:
+    push:
+        branches: [develop, main]
+    pull_request:
+
+jobs:
+    unit:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: astral-sh/setup-uv@v5
+            - uses: oven-sh/setup-bun@v2
+            - run: bun install --frozen-lockfile
+            - run: uv sync --frozen
+            - run: uv run python -m pytest tests/test_in_vitro.py tests/test_meta.py -v
+
+    e2e:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - run: ./sysadmin/test.sh
