@@ -16,7 +16,7 @@ services:
         env_file:
             - .env
         healthcheck:
-            test: ["CMD", "curl", "-f", "http://127.0.0.1:8069/connect"]
+            test: ["CMD", "curl", "-f", "http://127.0.0.1:8069/healthz"]
             interval: 30s
             timeout: 5s
             retries: 3

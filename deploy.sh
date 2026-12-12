@@ -15,7 +15,7 @@ ssh "$REMOTE" "cd $REMOTE_DIR && docker compose -f compose.main.yaml up -d --bui
 
 echo "→ Waiting for health..."
 for _ in $(seq 1 30); do
-  if ssh "$REMOTE" "curl -fsS http://127.0.0.1:4700/connect >/dev/null"; then
+  if ssh "$REMOTE" "curl -fsS http://127.0.0.1:4700/healthz >/dev/null"; then
     echo "✓ Deployed — https://sim.rolinek.at"; exit 0
   fi
   sleep 2
