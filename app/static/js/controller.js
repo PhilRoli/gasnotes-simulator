@@ -3,6 +3,7 @@ import "./custom_elements/sim-mapgroup";
 import "./custom_elements/sim-slider";
 import "./custom_elements/sim-radiogroup";
 import "./custom_elements/sim-ix-sender";
+import "./presets.js";
 
 // SOCKETS
 import { getSocket } from "./sockets";

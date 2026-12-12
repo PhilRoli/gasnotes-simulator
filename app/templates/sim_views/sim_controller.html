@@ -796,6 +796,40 @@ page]) #}
         </section>
         <section
             class="sim-input-group"
+            id="scenario"
+            {% if data.demo==true %}style="display: none;"{% endif %}
+        >
+            <header>
+                <p>Scenario 📋</p>
+            </header>
+            <div class="flex wrap gap-1 align-center">
+                <input
+                    type="text"
+                    id="preset-name"
+                    data-testid="preset-name"
+                    placeholder="Scenario name"
+                    maxlength="60"
+                    autocomplete="off"
+                />
+                <button type="button" class="button small" id="preset-export" data-testid="preset-export">
+                    Export preset
+                </button>
+                <button type="button" class="button small" id="preset-import" data-testid="preset-import">
+                    Import preset
+                </button>
+                <input type="file" id="preset-file" data-testid="preset-file" accept=".json,application/json" hidden />
+                <a
+                    class="button small"
+                    data-testid="log-export"
+                    href="{{ url_for('sim_log', sim_room_id=data.sim_room_id) if data.sim_room_id else '#' }}"
+                    download
+                    >Export log</a
+                >
+            </div>
+            <p id="preset-status" data-testid="preset-status" role="status"></p>
+        </section>
+        <section
+            class="sim-input-group"
             {% if data.demo==true %}style="display: none;"{% endif %}
         >
             <header>

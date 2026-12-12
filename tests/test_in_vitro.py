@@ -255,3 +255,120 @@ def test_monitor_page_uses_german_device_labels(test_client: FlaskClient, test_a
         assert label in html
     for gone in ("RR (", "ART (", "etCO"):
         assert gone not in html
+
+
+# ---- scenario log -------------------------------------------------------------
+
+
+def _send_update(test_app: Flask, room_id: str, **changes):
+    """Emit a sim-update over a socket test client, like a controller would."""
+    socketio = test_app.extensions["socketio"]
+    client = socketio.test_client(test_app, auth={"sim_room_id": room_id})
+    state = {**DEFAULT_DATA, **changes}
+    client.emit("sim-update", json.dumps({"sim_room_id": room_id, "updates": state}))
+    return client
+
+
+def _read_log(test_app: Flask, room_id: str) -> list[dict]:
+    with test_app.app_context():
+        return room_helpers.read_log(room_id)
+
+
+def test_log_records_parameter_changes_as_diffs(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    _send_update(test_app, room_id, heart_rate=140)
+
+    events = _read_log(test_app, room_id)
+    assert [e["type"] for e in events] == ["update"]
+    assert events[0]["data"]["changes"]["heart_rate"] == {
+        "from": DEFAULT_DATA["heart_rate"],
+        "to": 140,
+    }
+    assert "t" in events[0]
+
+
+def test_log_skips_updates_without_changes(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    _send_update(test_app, room_id, heart_rate=140)
+    _send_update(test_app, room_id, heart_rate=140)
+
+    assert len(_read_log(test_app, room_id)) == 1
+
+
+def test_log_records_nibp_runs_and_investigations(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    socketio = test_app.extensions["socketio"]
+    client = socketio.test_client(test_app, auth={"sim_room_id": room_id})
+    client.emit("sim-run-nibp", json.dumps({"sim_room_id": room_id}))
+    client.emit("sim-ix", json.dumps({"sim_room_id": room_id, "name": "Echo"}))
+
+    assert [e["type"] for e in _read_log(test_app, room_id)] == [
+        "nibp_run",
+        "investigation",
+    ]
+
+
+def test_log_stops_at_the_cap_and_says_so(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+        for i in range(room_helpers.LOG_MAX_EVENTS + 20):
+            room_helpers.append_log_event(room_id, "nibp_run", {})
+        events = room_helpers.read_log(room_id)
+
+    assert len(events) == room_helpers.LOG_MAX_EVENTS + 1
+    assert events[-1]["type"] == "log_truncated"
+
+
+def test_log_is_deleted_with_its_expired_room(test_app: Flask):
+    import os
+    import time
+
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+        room_helpers.append_log_event(room_id, "nibp_run", {})
+        past = time.time() - 60 * 86400
+        os.utime(room_helpers.get_sim_room_path_from_id(room_id), (past, past))
+        log_path = room_helpers.get_log_path_from_id(room_id)
+        assert log_path.exists()
+
+        room_helpers.purge_expired_rooms(force=True)
+        assert not log_path.exists()
+
+
+def test_log_export_route(test_client: FlaskClient, test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    _send_update(test_app, room_id, heart_rate=140)
+
+    response = test_client.get(f"/sim/{room_id}/log")
+    assert response.status_code == 200
+    assert "attachment" in response.headers["Content-Disposition"]
+    text = response.get_data(as_text=True)
+    assert room_id in text
+    assert "Heart rate" in text
+    assert "140" in text
+
+    assert test_client.get("/sim/ZZZZZZ/log").status_code == 404
+
+
+def test_preset_validate_endpoint(test_client: FlaskClient):
+    ok = test_client.post("/preset/validate", json={"state": DEFAULT_DATA})
+    assert ok.status_code == 200 and ok.get_json() == {"ok": True}
+
+    bad_value = test_client.post(
+        "/preset/validate", json={"state": {**DEFAULT_DATA, "sim_mode": "nonsense"}}
+    )
+    assert bad_value.status_code == 400
+    assert "sim_mode" in bad_value.get_json()["error"]
+
+    extra_key = test_client.post(
+        "/preset/validate", json={"state": {**DEFAULT_DATA, "surprise": 1}}
+    )
+    assert extra_key.status_code == 400
+
+    for body in ({}, {"state": "x"}, {"state": None}):
+        assert test_client.post("/preset/validate", json=body).status_code == 400
+    assert test_client.post("/preset/validate", data="not json").status_code == 400
