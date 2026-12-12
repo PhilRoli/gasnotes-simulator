@@ -83,6 +83,7 @@ function playHeartBeepOnce(simAudioControlObjects) {
 
 export function autoPlayHeartBeeps(simAudioControlObjects) {
     document.querySelector("#ecg").addEventListener("beep", (e) => {
+        if (window.simQrsTone === false) return; // QRS/PT soft key
         playHeartBeepOnce(simAudioControlObjects);
     });
 }

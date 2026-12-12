@@ -263,3 +263,48 @@ def test_theme_toggle_persists(browser_monitor: Page):
     browser_monitor.reload()
     browser_monitor.wait_for_timeout(300)
     expect(browser_monitor.locator("#device")).to_have_attribute("data-theme", "day")
+
+
+def test_nibd_menu_opens_and_closes(browser_monitor: Page):
+    menu = browser_monitor.get_by_test_id("nibd-menu")
+    expect(menu).not_to_be_visible()
+
+    browser_monitor.get_by_test_id("softkey-nibd").click()
+    expect(menu).to_be_visible()
+
+    browser_monitor.get_by_test_id("nibd-close").click()
+    expect(menu).not_to_be_visible()
+
+
+def test_nibd_menu_shows_dashes_before_first_measurement(browser_monitor: Page):
+    browser_monitor.get_by_test_id("softkey-nibd").click()
+    expect(browser_monitor.get_by_test_id("nibd-value")).to_have_text("-- / --")
+    expect(browser_monitor.get_by_test_id("nibd-last")).to_have_text("--:--")
+
+
+def test_nibd_menu_start_runs_measurement_and_sets_last_time(
+    browser_monitor_controller_pair: tuple[Page, Page],
+):
+    monitor, controller = browser_monitor_controller_pair
+    enable_monitors(controller, "nibp")
+
+    monitor.get_by_test_id("softkey-nibd").click()
+    monitor.get_by_test_id("nibd-start").click()
+
+    # a measurement takes about 30 s on the simulated cuff
+    expect(monitor.get_by_test_id("nibd-last")).to_have_text(
+        re.compile(r"\d\d:\d\d"), timeout=45_000
+    )
+    expect(monitor.get_by_test_id("nibd-value")).to_have_text(
+        re.compile(r"\d+ / \d+")
+    )
+
+
+def test_nibd_auto_key_shows_timer_widget(browser_monitor: Page):
+    timer = browser_monitor.get_by_test_id("readout-nibp-timer")
+    expect(timer).not_to_be_visible()
+
+    browser_monitor.get_by_test_id("softkey-nibd").click()
+    browser_monitor.get_by_test_id("nibd-auto").click()
+    browser_monitor.get_by_test_id("nibd-close").click()
+    expect(timer).to_be_visible()

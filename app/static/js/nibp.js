@@ -37,7 +37,10 @@ function updateNibpReadoutWithAnimation(max) {
     // animate BP
     animateCuffPressure(
         delayedAudioOutputs[0],
-        updateNibpReadoutImmediately,
+        () => {
+            updateNibpReadoutImmediately();
+            document.dispatchEvent(new CustomEvent("sim:nibp-measured"));
+        },
         peakPressure,
     );
 }
@@ -134,6 +137,13 @@ export function initialiseNibpTimer() {
         }, loopFrequency);
     }
     tick();
+}
+export function setNibpIntervalMs(ms) {
+    nibpTimerIntervalMs = ms;
+    resetNibpTimer();
+}
+export function getNibpIntervalMs() {
+    return nibpTimerIntervalMs;
 }
 export function resetNibpTimer() {
     nibpTimerWidget.dataset.nextTrigger = Date.now() + nibpTimerIntervalMs;
