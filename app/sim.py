@@ -339,7 +339,11 @@ def make_app(config_overrides=None):
         room_helpers.append_log_event(
             sim_room_id,
             "investigation",
-            {k: str(v)[:200] for k, v in payload.items() if k != "sim_room_id"},
+            {
+                k: str(payload[k])[:200]
+                for k in ("type", "name", "url", "credit")
+                if k in payload
+            },
         )
         emit("sim-ix", data, to=sim_room_id)
         app.logger.info(f"Relayed sim-ix to room {sim_room_id}: {repr(payload)}")

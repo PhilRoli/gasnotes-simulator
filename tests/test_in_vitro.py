@@ -372,3 +372,30 @@ def test_preset_validate_endpoint(test_client: FlaskClient):
     for body in ({}, {"state": "x"}, {"state": None}):
         assert test_client.post("/preset/validate", json=body).status_code == 400
     assert test_client.post("/preset/validate", data="not json").status_code == 400
+
+
+def test_investigation_log_entry_keeps_only_known_fields(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+    socketio = test_app.extensions["socketio"]
+    client = socketio.test_client(test_app, auth={"sim_room_id": room_id})
+    payload = {"sim_room_id": room_id, "name": "Echo" * 200, "junk": "x" * 5000}
+    payload.update({f"k{i}": "y" * 500 for i in range(50)})
+    client.emit("sim-ix", json.dumps(payload))
+
+    (event,) = _read_log(test_app, room_id)
+    assert set(event["data"]) == {"name"}
+    assert len(event["data"]["name"]) == 200
+
+
+def test_log_stops_at_the_byte_cap(test_app: Flask):
+    with test_app.app_context():
+        room_id = room_helpers.open_sim_room()
+        big = {"note": "z" * 10_000}
+        for _ in range(300):
+            room_helpers.append_log_event(room_id, "custom", big)
+        path = room_helpers.get_log_path_from_id(room_id)
+        events = room_helpers.read_log(room_id)
+
+    assert path.stat().st_size < room_helpers.LOG_MAX_BYTES + 20_000
+    assert events[-1]["type"] == "log_truncated"
