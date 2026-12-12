@@ -45,6 +45,10 @@ customElements.define(
                 ? this.measureParentHeight()
                 : parseInt(this.getAttribute("height")) || 250;
             this.maxLayers = parseInt(this.getAttribute("max-layers")) || 10;
+            // 12-lead view: per-lead gain/polarity (negative inverts) and a shared amplitude factor
+            let gain = parseFloat(this.getAttribute("lead-gain"));
+            this.leadGain = Number.isNaN(gain) ? 1 : gain;
+            this.ampFactor = 1;
             this.y_scale = this.calculateYScale();
             this.y_cursor = this.height / 2; // initial baseline = 50% of this.height
             this.wobble_enabled =
@@ -581,7 +585,8 @@ path {
                 // Y
                 let fractionY = draftKeyframes[i][1];
                 // apply scaling
-                let scaledFractionY = fractionY * this.y_scale;
+                let scaledFractionY =
+                    fractionY * this.y_scale * this.leadGain * this.ampFactor;
                 // convert from fraction (0.0-1.0) to px
                 let absoluteY = (this.height / 2) * (1 - scaledFractionY);
                 //  update cursor
