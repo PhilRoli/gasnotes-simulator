@@ -211,3 +211,8 @@ def test_socket_rejects_bad_rooms_and_survives_garbage(test_app: Flask):
 
     client.emit("sim-run-nibp", json.dumps({"sim_room_id": room_id}))
     assert [m["name"] for m in client.get_received()] == ["sim-run-nibp"]
+
+
+def test_healthz_is_not_rate_limited(test_client_ratelimited: FlaskClient):
+    for _ in range(30):
+        assert test_client_ratelimited.get("/healthz").status_code == 200

@@ -100,6 +100,11 @@ def make_app(config_overrides=None):
             abort(404, "This sim room does not exist.")
         return sim_room_id
 
+    @app.route("/healthz")
+    @app.limiter.exempt
+    def healthz():
+        return "ok", 200, {"Cache-Control": "no-store"}
+
     @app.route("/")
     @limit_fast
     @cache.cached(timeout=600)
