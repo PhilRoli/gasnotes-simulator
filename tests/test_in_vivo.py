@@ -157,6 +157,8 @@ def test_controller_reset(
     hr_slider.fill("200")
     expect(hr_slider).to_have_value("200")
 
+    # the reset button asks for confirmation; Playwright dismisses dialogs by default
+    browser_controller.once("dialog", lambda dialog: dialog.accept())
     reset_button.click()
     expect(hr_slider).not_to_have_value("200")
 

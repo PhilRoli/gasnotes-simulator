@@ -230,10 +230,16 @@
 
     <section class="wrapped" id="top-of-page">
         <img
-            src="{{ url_for('static', filename='img/gasnotes_sim_banner.svg' ) }}"
+            src="{{ url_for('static', filename='img/sim_banner.svg' ) }}"
             id="mega-wobble"
-            alt="Gas Notes Simulation Monitor: a free tool for medical eduators."
+            alt="Simulation Monitor: a free tool for medical educators."
         />
+        <p
+            style="text-align: center; margin: 0.5rem 0 0; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; font-size: 0.85rem"
+        >
+            An unofficial fork of
+            <a href="https://sim.gasnotes.net">Gas Notes Simulation Monitor</a>
+        </p>
     </section>
 
     <section class="wrapped warm-glow" id="preview-in-flow">
@@ -272,7 +278,6 @@
                 simulations.</strong
             >
         </p>
-        <p><small>A fork of the original Gas Notes Simulation Monitor.</small></p>
     </section>
     <div id="mega-new">
         <a href="{{ url_for('sim_new') }}" class="button pink sim-start"
